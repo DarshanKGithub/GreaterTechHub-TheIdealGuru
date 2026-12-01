@@ -1,0 +1,80 @@
+.bar {
+  border-bottom: 1px solid #dbe4db;
+  color: #17221f;
+  background: #fff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.bar[data-branded="true"] {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  border: 0;
+  background: transparent;
+}
+
+.inner {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 16px;
+  padding-inline: clamp(16px, 2vw, 24px);
+}
+
+.bar[data-branded="true"] .inner {
+  min-height: 76px;
+}
+
+.button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #dbe4db;
+  border-radius: 9px;
+  color: #102c26;
+  background: #f7f9f3;
+  cursor: pointer;
+}
+
+.arrow {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.arrow::before,
+.arrow::after {
+  position: absolute;
+  content: "";
+}
+
+.arrow::before {
+  inset: 8px 1px auto 2px;
+  border-top: 2px solid currentColor;
+}
+
+.arrow::after {
+  inset: 4px auto auto 2px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(-45deg);
+  border-top: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+}
+
+.button:is(:hover, :focus-visible) { background: #e8f3da; }
+.bar :focus-visible,
+.button:focus-visible { outline: 3px solid #577e29; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .button { transition: background-color 180ms ease; }
+  .arrow { transition: transform 180ms ease; }
+  .button:is(:hover, :focus-visible) .arrow { transform: translateX(-2px); }
+}
+
+@media (max-width: 760px) {
+  .bar[data-branded="true"] .inner { min-height: 65px; }
+}

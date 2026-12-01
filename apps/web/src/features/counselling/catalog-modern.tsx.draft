@@ -1,0 +1,343 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  counsellingOptions,
+  type CounsellingOption,
+} from "@tig/contracts";
+import { buttonClass, linkClass, Notice } from "@/components/account-ui";
+import { rupees } from "@/features/membership/labels";
+import { publicGet, accountMutation, ApiRequestError, errorMessage } from "@/lib/auth-api";
+import styles from "@/app/(public)/learning/learning.module.css";
+
+const optionDescriptions: Record<CounsellingOption, string> = {
+  "career-group": "Join a small group session with peers exploring similar career paths. Guided by an expert counsellor.",
+  "career-personal": "One-on-one session tailored to your unique goals, strengths, and aspirations. Deep-dive into your career journey.",
+  "parents-group": "Group session for parents navigating their child's education and career choices. Share experiences, get expert guidance.",
+  "parents-personal": "Private consultation for parents seeking personalized advice on their child's academic and career planning.",
+  "face-to-face": "In-person counselling session at our centre. Most comprehensive experience with hands-on activities and assessments.",
+};
+
+const optionFeatures: Record<CounsellingOption, string[]> = {
+  "career-group": ["90-minute session", "Small group (4-6)", "Career assessment included", "Action plan provided"],
+  "career-personal": ["60-minute private session", "Comprehensive assessment", "Custom career roadmap", "2-week follow-up support"],
+  "parents-group": ["90-minute group session", "Expert facilitator", "Q&A with counsellors", "Resource pack included"],
+  "parents-personal": ["75-minute private session", "Child profile analysis", "Education pathway planning", "Ongoing email support"],
+  "face-to-face": ["120-minute in-person session", "Psychometric testing", "Detailed report", "30-day support access"],
+};
+
+const stats = [
+  { value: "500+", label: "Sessions Completed" },
+  { value: "95%", label: "Satisfaction Rate" },
+  { value: "15+", label: "Expert Counsellors" },
+  { value: "4.9★", label: "Average Rating" },
+];
+
+const counsellors = [
+  {
+    name: "Dr. Priya Sharma",
+    title: "Career Psychologist",
+    credentials: "PhD in Vocational Psychology, 15+ years experience",
+    specialty: "Career transitions & leadership",
+    image: "/images/counsellor-priya.webp",
+  },
+  {
+    name: "Rajesh Kumar",
+    title: "Education Consultant",
+    credentials: "M.Ed, Former University Admissions Director",
+    specialty: "Study abroad & college admissions",
+    image: "/images/counsellor-rajesh.webp",
+  },
+  {
+    name: "Anita Desai",
+    title: "Parenting Coach",
+    credentials: "Certified Parent Educator, Child Development Expert",
+    specialty: "Parent guidance & student motivation",
+    image: "/images/counsellor-anita.webp",
+  },
+];
+
+function CounsellingCard({ option }: { option: CounsellingOption }) {
+  const config = counsellingOptions[option];
+  const description = optionDescriptions[option];
+  const features = optionFeatures[option];
+
+  return (
+    <article className={styles.moduleCard}>
+      <div className={styles.moduleContent}>
+        <div className={styles.moduleMeta}>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            {config.group ? "Group Session" : "Private Session"}
+          </span>
+        </div>
+        <h3 className={styles.moduleTitle}>{config.label}</h3>
+        <p className={styles.moduleDescription}>{description}</p>
+        <ul className="space-y-2 mb-4" style={{ listStyle: "none", padding: 0 }}>
+          {features.map((feature, i) => (
+            <li key={i} className="flex items-center gap-2 text-sm text-slate-600">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#577e29" strokeWidth="2.5" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              {feature}
+            </li>
+          ))}
+        </ul>
+        <div className={styles.moduleFooter}>
+          <span className={styles.modulePrice}>{rupees(config.pricePaise)}</span>
+          <Link href={`/career-counselling?option=${option}`} className={styles.moduleArrow} aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function CounsellingNav() {
+  return (
+    <>
+      <Link className={linkClass} href="/career-counselling">Career Counselling</Link>
+      <Link className={linkClass} href="/career-counselling/my">My Appointments</Link>
+      <Link className={linkClass} href="/dashboard">Dashboard</Link>
+    </>
+  );
+}
+
+export function CounsellingCatalogModern() {
+  return (
+    <div className={styles.learning}>
+      <a className={styles.skipLink} href="#main-content">Skip to content</a>
+
+      <main id="main-content" tabIndex={-1}>
+        <section className={styles.hero} aria-labelledby="hero-title">
+          <div className={`${styles.shell} ${styles.heroInner}`}>
+            <div className={styles.heroCopy}>
+              <p className={styles.eyebrow}>Guided Guidance</p>
+              <h1 id="hero-title">Find your path with<br /><span>expert counselling.</span></h1>
+              <p className={styles.intro}>
+                Personalized career and education guidance from certified counsellors. Choose from group sessions, private consultations, or in-person meetings.
+              </p>
+              <div className={styles.heroActions}>
+                <Link href="#options" className={styles.primaryButton}>
+                  Explore options
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+                <Link href="/learning" className={styles.secondaryButton}>
+                  Browse courses
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            <div className={styles.heroVisual}>
+              <div className={styles.heroIllustration}>
+                <div style={{ background: "linear-gradient(135deg, #d8f878 0%, #a8e6cf 50%, #88d8b0 100%)", width: "100%", height: "100%", borderRadius: "120px 24px 24px 24px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#102c26" strokeWidth="1.5" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className={`${styles.shell} ${styles.statsBar}`} role="list" aria-label="Platform statistics">
+          {stats.map((stat) => (
+            <div key={stat.label} className={styles.statItem} role="listitem">
+              <div className={styles.statValue}>{stat.value}</div>
+              <div className={styles.statLabel}>{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <section className={`${styles.shell} ${styles.modules}`} id="options" aria-labelledby="options-title">
+          <div className={styles.sectionHeader}>
+            <p className={styles.eyebrow}>Counselling Options</p>
+            <h2 id="options-title">Choose your <span>guidance format</span></h2>
+            <p>Each option offers expert-led sessions tailored to different needs and preferences.</p>
+          </div>
+
+          <div className={styles.moduleGrid} role="list">
+            {(Object.keys(counsellingOptions) as CounsellingOption[]).map((option) => (
+              <CounsellingCard key={option} option={option} />
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.featured} aria-labelledby="counsellors-title">
+          <div className={styles.shell}>
+            <div className={styles.sectionHeader}>
+              <p className={styles.eyebrow}>Our Experts</p>
+              <h2 id="counsellors-title">Meet our <span>counsellors</span></h2>
+              <p>Certified professionals with diverse specializations to guide your journey.</p>
+            </div>
+            <div className={styles.featuredGrid} role="list">
+              {counsellors.map((counsellor) => (
+                <article key={counsellor.name} className={styles.featuredCard}>
+                  <div style={{ aspectRatio: "1/1", borderRadius: "16px 16px 0 0", background: "linear-gradient(135deg, #e7f1dc 0%, #d8f878 100%)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#102c26" strokeWidth="1.5" aria-hidden="true">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </div>
+                  <div style={{ padding: "24px" }}>
+                    <h3 className={styles.featuredTitle}>{counsellor.name}</h3>
+                    <p className="text-sm font-medium text-sage mb-2">{counsellor.title}</p>
+                    <p className="text-sm text-slate-600 mb-3">{counsellor.credentials}</p>
+                    <p className="text-sm text-slate-600"><strong>Specialty:</strong> {counsellor.specialty}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.cta} aria-labelledby="cta-title">
+          <div className={styles.shell}>
+            <div className={styles.ctaInner}>
+              <p className={styles.eyebrow}>Ready to Start?</p>
+              <h2 id="cta-title">Book your session<br /><span>today.</span></h2>
+              <p>Select a counselling option above to view available time slots and reserve your appointment.</p>
+              <div className={styles.ctaActions}>
+                <Link href="#options" className={styles.primaryButton}>
+                  View All Options
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+                <Link href="/contact" className={styles.secondaryButton} style={{ background: "var(--forest)", borderColor: "var(--forest)" }}>
+                  Contact Us
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export function CounsellingDetailModern({ id }: { id: string }) {
+  const [offering, setOffering] = useState<import("@tig/contracts").CounsellingDetail>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [signInRequired, setSignInRequired] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    let current = true;
+    publicGet<import("@tig/contracts").CounsellingDetail>(`/career-counselling/${id}`)
+      .then((data) => { if (current) setOffering(data); })
+      .catch((cause: unknown) => { if (current) setError(errorMessage(cause)); });
+    return () => { current = false; };
+  }, [id]);
+
+  async function reserve(slotId: string) {
+    setBusy(true);
+    setNotice("");
+    setSignInRequired(false);
+    try {
+      const booking = await accountMutation<import("@tig/contracts").CounsellingBooking>(`/career-counselling/requests`, { offeringId: id, slotId });
+      router.push(`/career-counselling/orders/${booking.orderId}`);
+    } catch (cause) {
+      setNotice(errorMessage(cause));
+      setSignInRequired(cause instanceof ApiRequestError && cause.status === 401);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const config = offering?.option && counsellingOptions[offering.option];
+
+  return (
+    <div className={styles.learning}>
+      <a className={styles.skipLink} href="#main-content">Skip to content</a>
+
+      <main id="main-content" tabIndex={-1}>
+        {error && <Notice message={error} error />}
+        {!offering && !error && <p role="status" className={styles.moduleCard}>Loading appointment details…</p>}
+        {offering && (
+          <section className={`${styles.moduleCard} space-y-4`} style={{ maxWidth: "800px", margin: "0 auto" }}>
+            <div className={styles.moduleMeta}>
+              <span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                {config?.group ? "Group Session" : "Private Session"}
+              </span>
+            </div>
+            <h1 className={styles.moduleTitle} style={{ fontSize: "clamp(28px, 3.5vw, 40px)" }}>{offering.title}</h1>
+            <p className={styles.moduleDescription} style={{ fontSize: "18px", lineHeight: "1.7" }}>{offering.description}</p>
+
+            <div style={{ padding: "20px", background: "var(--sage)", borderRadius: "12px", margin: "16px 0" }}>
+              <div className="flex items-center gap-3 mb-2">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--forest)" strokeWidth="2" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <div>
+                  <p className="font-semibold text-lg">{offering.counsellor.name}</p>
+                  <p className="text-sm text-slate-600">Verified counsellor</p>
+                </div>
+              </div>
+              <p className="text-slate-700 ml-7">{offering.counsellor.credentials}</p>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", padding: "16px", background: "#fff", border: "1px solid var(--rule)", borderRadius: "12px" }}>
+              <div>
+                <p className="text-sm text-slate-600">{config?.label}</p>
+                <p className="font-semibold text-xl">{rupees(config?.pricePaise ?? 0)}</p>
+              </div>
+            </div>
+
+            <h2 style={{ fontSize: "22px", fontWeight: "700", marginBottom: "16px" }}>Available Appointment Times</h2>
+            <p className="text-slate-600 mb-4">A seat is held for up to 15 minutes while you complete payment.</p>
+
+            {notice && <Notice message={notice} error />}
+            {signInRequired && <Link className={buttonClass} href="/login">Sign in to make an appointment</Link>}
+
+            {offering.slots.length === 0 ? (
+              <p className={styles.moduleDescription}>No upcoming appointments available at this time.</p>
+            ) : (
+              <ul className="space-y-3">
+                {offering.slots.map((slot) => (
+                  <li key={slot.id} className={styles.moduleCard} style={{ padding: "20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", flexWrap: "wrap" }}>
+                    <div>
+                      <p className="font-semibold">{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(slot.startsAt))} IST</p>
+                      <p className="text-sm text-slate-600">to {new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(slot.endsAt))} IST · {slot.available} of {slot.capacity} seats available</p>
+                    </div>
+                    <button
+                      className={buttonClass}
+                      type="button"
+                      disabled={busy || slot.available < 1}
+                      onClick={() => void reserve(slot.id)}
+                    >
+                      Reserve appointment
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

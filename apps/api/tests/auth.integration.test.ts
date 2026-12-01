@@ -1,0 +1,692 @@
+import { createHmac, randomBytes } from "node:crypto";
+import postgres from "postgres";
+import { Secret, TOTP } from "otpauth";
+import request, { type Response, type Test } from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/app.js";
+import { closeDatabase, db, migrateDatabase, newId, openDatabase } from "../src/db/database.js";
+import { bootstrapSuperAdmin } from "../src/modules/auth/roles.js";
+import { loadExamBank, parseExamBank } from "../src/modules/membership-exams/bank.js";
+import { publishExamVersions } from "../src/modules/membership-exams/models.js";
+import type { CheckoutOptions, GatewayPayment } from "../src/modules/checkout/razorpay.js";
+import { RazorpayFixture } from "./razorpay-fixture.js";
+
+const uri = process.env.TEST_DATABASE_URL;
+const origin = "https://portal.example.test";
+const password = "a test password with spaces";
+const messages = new Map<string, string>();
+const exams = loadExamBank(undefined, false);
+const published = parseExamBank(exams.map(({ category, version, durationMinutes, questions }) => ({
+  category, version, durationMinutes, questions,
+})), false);
+const gateway = new RazorpayFixture();
+const checkout: CheckoutOptions = {
+  keyId: "rzp_test_fixture", keySecret: "fake key secret", webhookSecret: "fake webhook secret", mode: "test", gateway,
+};
+const app = createApp(() => "connected", {
+  origin, accessKey: randomBytes(32), mfaKey: randomBytes(32),
+  sendEmail: async (email, purpose, token) => { messages.set(`${email}:${purpose}`, token); },
+}, [...exams, ...published], checkout);
+
+function mutate(test: Test, csrf: string, body?: object) {
+  test.set("Origin", origin).set("X-CSRF-Token", csrf);
+  return body ? test.send(body) : test;
+}
+
+function responseCookie(response: Response, name: string) {
+  const headers = response.headers["set-cookie"] as unknown as string[];
+  const line = headers.find((header) => header.startsWith(`__Host-tig_${name}=`));
+  if (!line) throw new Error(`Missing ${name} cookie`);
+  expect(line).toMatch(/; HttpOnly; Secure; SameSite=Strict$/);
+  return line.split(";")[0];
+}
+
+async function browser() {
+  // Supertest uses HTTP, so carry secure cookies explicitly instead of using its cookie jar.
+  const csrfResponse = await request(app).get("/api/v1/auth/csrf").expect(200);
+  const state = new Map([["csrf", responseCookie(csrfResponse, "csrf")]]);
+  async function send(method: "get" | "post" | "patch" | "put" | "delete", path: string, status: number, body?: object) {
+    const test = request(app)[method](`/api/v1${path}`).set("Cookie", [...state.values()].join("; "));
+    const response = await (method === "get" ? test : mutate(test, csrfResponse.body.data.token, body)).expect(status);
+    const header = response.headers["set-cookie"];
+    const headers: string[] = Array.isArray(header) ? header : header ? [header] : [];
+    for (const line of headers) {
+      const name = line.match(/^__Host-tig_(\w+)=/)?.[1];
+      if (!name) continue;
+      if (line.startsWith(`__Host-tig_${name}=;`)) state.delete(name);
+      else state.set(name, line.split(";")[0]);
+    }
+    return response;
+  }
+  return { send, csrf: csrfResponse.body.data.token as string, state };
+}
+
+async function register(email: string) {
+  const client = await browser();
+  await client.send("post", "/auth/register", 202, { email });
+  const token = messages.get(`${email}:verify`);
+  expect(token).toBeTruthy();
+  await client.send("post", "/auth/verify", 200, { token, name: "Test account", password });
+  await client.send("post", "/auth/verify", 400, { token, name: "Used link", password });
+  await client.send("post", "/auth/login", 200, { email, password });
+  return client;
+}
+
+async function enroll(client: Awaited<ReturnType<typeof browser>>) {
+  const setup = await client.send("post", "/me/mfa/setup", 200, { password });
+  const totp = new TOTP({ secret: Secret.fromBase32(setup.body.data.secret) });
+  const code = totp.generate({ timestamp: Date.now() - 30_000 });
+  await client.send("post", "/me/mfa/enable", 200, { code });
+  await client.send("get", "/me", 401);
+  return totp;
+}
+
+async function gradedAttempt(client: Awaited<ReturnType<typeof browser>>, exam: (typeof exams)[number]) {
+  const { body } = await client.send("post", `/exams/${exam.id}/attempts`, 200);
+  const id = body.data.id as string;
+  const answers = exam.questions.slice(0, 48).map(({ id, correctOptionId }) => ({ questionId: id, optionId: correctOptionId }));
+  await client.send("patch", `/attempts/${id}/answers`, 200, { answers, revision: 0 });
+  await client.send("post", `/attempts/${id}/submit`, 200, { revision: 1 });
+  return id;
+}
+
+function sendWebhook(eventId: string, event: string, payment: GatewayPayment,
+  extra: Record<string, { entity: object }> = {}, validSignature = true, timestamp = 1700000000) {
+  const body = JSON.stringify({ event, created_at: timestamp, payload: { payment: { entity: payment }, ...extra } }, null, 2);
+  const signature = createHmac("sha256", validSignature ? checkout.webhookSecret : "wrong secret").update(body).digest("hex");
+  return request(app).post("/api/v1/webhooks/razorpay").set("Content-Type", "application/json")
+    .set("X-Razorpay-Event-Id", eventId).set("X-Razorpay-Signature", signature).send(body);
+}
+
+async function payMembership(client: Awaited<ReturnType<typeof browser>>, eventId: string) {
+  const attemptId = await gradedAttempt(client, published[0]);
+  const quote = (await client.send("post", "/quotes", 200, { attemptId })).body.data;
+  const order = (await client.send("post", "/orders", 200, { quoteId: quote.id })).body.data;
+  const payment = (await client.send("post", `/orders/${order.id}/payment`, 200)).body.data;
+  await sendWebhook(eventId, "payment.captured", gateway.capture(payment.orderId)).expect(204);
+}
+
+describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
+  const schema = `tig_auth_test_${randomBytes(8).toString("hex")}`;
+  const control = uri ? postgres(uri, { max: 1, connect_timeout: 5, onnotice: () => {} }) : undefined;
+  let created = false;
+
+  beforeAll(async () => {
+    await control!`CREATE SCHEMA ${control!(schema)}`;
+    created = true;
+    openDatabase(uri!, schema);
+    await migrateDatabase();
+    await publishExamVersions([...exams, ...published]);
+  }, 20_000);
+
+  afterAll(async () => {
+    await closeDatabase();
+    try {
+      if (control && created) await control`DROP SCHEMA ${control(schema)} CASCADE`;
+    } finally {
+      await control?.end();
+    }
+  });
+
+  it("requires CSRF, verifies accounts, rotates refresh cookies, and invalidates sessions on reset and logout", async () => {
+    const email = "case@example.test";
+    await request(app).post("/api/v1/auth/register").send({ email })
+      .expect(403).expect(({ body }) => expect(body.error.code).toBe("CSRF_REJECTED"));
+
+    const client = await register(email);
+    await request(app).patch("/api/v1/me")
+      .set("Cookie", [...client.state.values()].join("; "))
+      .set("X-CSRF-Token", client.csrf).set("Origin", "https://unrelated.example.test")
+      .send({ name: "Wrong origin" }).expect(403);
+    const profile = await client.send("get", "/me", 200);
+    expect(profile.body.data).toMatchObject({ email, roles: ["student"], mfaEnabled: false });
+    expect(Object.keys(profile.body.data).sort()).toEqual(["email", "id", "mfaEnabled", "name", "roles"]);
+    expect(responseCookie(await client.send("post", "/auth/login", 200, { email: email.toUpperCase(), password }), "access"))
+      .toMatch(/^__Host-tig_access=.+\..+\..+$/);
+    await client.send("patch", "/me", 400, { name: "Changed", roles: ["admin"] });
+    await client.send("patch", "/me", 200, { name: "Changed" });
+    await client.send("get", "/admin/access", 403);
+
+    const previous = client.state.get("refresh")!;
+    await client.send("post", "/auth/refresh", 200);
+    expect(client.state.get("refresh")).not.toBe(previous);
+    await mutate(request(app).post("/api/v1/auth/refresh").set("Cookie",
+      `${client.state.get("csrf")}; ${previous}`), client.csrf)
+      .expect(409).expect(({ body }) => expect(body.error.code).toBe("REFRESH_IN_PROGRESS"));
+    await client.send("get", "/me", 200);
+
+    const persistedCookies = [...client.state.values()].join("; ");
+    await client.send("post", "/auth/forgot-password", 202, { email });
+    const token = messages.get(`${email}:reset`);
+    expect(token).toBeTruthy();
+    const newPassword = "a distinct and long test password";
+    await client.send("post", "/auth/reset-password", 200, { token, password: newPassword });
+    await request(app).get("/api/v1/me").set("Cookie", persistedCookies).expect(401);
+    await client.send("post", "/auth/refresh", 401);
+    await client.send("post", "/auth/reset-password", 400, { token, password });
+    await client.send("post", "/auth/login", 401, { email, password });
+    await client.send("post", "/auth/login", 200, { email, password: newPassword });
+    const beforeLogout = [...client.state.values()].join("; ");
+    await client.send("post", "/auth/logout", 204);
+    await request(app).get("/api/v1/me").set("Cookie", beforeLogout).expect(401);
+  });
+
+  it("requires MFA for staff, enforces role boundaries, and commits a role change with its audit record", async () => {
+    const actorEmail = "operator@example.test";
+    const targetEmail = "target@example.test";
+    const operator = await register(actorEmail);
+    const target = await register(targetEmail);
+    await expect(bootstrapSuperAdmin(actorEmail)).rejects.toMatchObject({ code: "MFA_ENROLLMENT_REQUIRED" });
+    const operatorTotp = await enroll(operator);
+    await bootstrapSuperAdmin(actorEmail);
+
+    const login = await operator.send("post", "/auth/login", 200, { email: actorEmail, password });
+    expect(login.body.data).toEqual({ status: "mfa_required" });
+    await operator.send("get", "/admin/access", 401);
+    await operator.send("get", "/admin/super-admin/reports", 401);
+    const code = operatorTotp.generate();
+    await operator.send("post", "/auth/mfa/verify", 200, { code });
+    await operator.send("get", "/admin/access", 200);
+    const superAdminReport = await operator.send("get", "/admin/super-admin/reports?mode=test&days=7", 200);
+    expect(superAdminReport.body.data).toMatchObject({ mode: "test", days: 7 });
+    expect(superAdminReport.headers["cache-control"]).toBe("private, no-store");
+    const lookedUp = await operator.send("post", "/admin/users/lookup", 200, { email: targetEmail });
+    const rolePath = `/admin/users/${lookedUp.body.data.id}/roles`;
+    await target.send("patch", rolePath, 403, { roles: ["admin"] });
+    await operator.send("patch", rolePath, 400, { roles: ["super_admin"] });
+    await operator.send("patch", rolePath, 409, { roles: ["admin"] });
+
+    const targetTotp = await enroll(target);
+    await target.send("post", "/auth/login", 200, { email: targetEmail, password });
+    await target.send("post", "/auth/mfa/verify", 200, { code: targetTotp.generate() });
+    await operator.send("patch", rolePath, 200, { roles: ["admin"] });
+    await target.send("get", "/me", 401);
+    await target.send("post", "/auth/refresh", 401);
+    await target.send("post", "/auth/login", 200, { email: targetEmail, password });
+    await target.send("post", "/auth/mfa/verify", 200, { code: targetTotp.generate({ timestamp: Date.now() + 30_000 }) });
+    const admin = await target.send("get", "/admin/access", 200);
+    expect(admin.body.data.canManageRoles).toBe(false);
+    await target.send("get", "/admin/reports", 200);
+    await target.send("get", "/admin/super-admin/reports", 403);
+    await target.send("get", "/ADMIN/super-admin/reports/", 403);
+    await target.send("put", "/admin/super-admin/exam-intake/school", 403, { accepting: false });
+    await target.send("get", "/admin/users", 200);
+    await target.send("get", "/admin/role-audit", 403);
+    await target.send("patch", rolePath, 403, { roles: ["admin"] });
+
+    const audit = await operator.send("get", "/admin/role-audit", 200);
+    expect(audit.body.data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: "roles.changed", before: ["student"], after: ["admin"] }),
+    ]));
+    expect((await db()`SELECT count(*) FROM role_audit WHERE action = 'roles.changed'`)[0].count).toBe(1);
+
+    const [operatorDoc] = await db()`SELECT mfa_secret FROM users WHERE email = ${actorEmail}`;
+    expect(operatorDoc.mfaSecret).not.toContain(operatorTotp.secret.base32);
+    await operator.send("post", "/auth/login", 200, { email: actorEmail, password });
+    await operator.send("post", "/auth/mfa/verify", 400, { code });
+  });
+
+  it("audits Super Admin exam intake changes and preserves already-started attempts", async () => {
+    const operatorEmail = "intake-operator@example.test";
+    const operator = await register(operatorEmail);
+    const totp = await enroll(operator);
+    await bootstrapSuperAdmin(operatorEmail);
+    await operator.send("post", "/auth/login", 200, { email: operatorEmail, password });
+    const endpoint = "/admin/super-admin/exam-intake";
+    await operator.send("get", endpoint, 401);
+    await operator.send("post", "/auth/mfa/verify", 200, { code: totp.generate() });
+
+    const continuing = await register("intake-continuing@example.test");
+    const newStudent = await register("intake-new@example.test");
+    const school = published.find((exam) => exam.category === "school")!;
+    const route = `/exams/${school.id}/attempts`;
+    const original = (await continuing.send("post", route, 200)).body.data;
+    await newStudent.send("put", `${endpoint}/school`, 403, { accepting: false });
+    const paused = (await operator.send("put", `${endpoint}/school`, 200, { accepting: false })).body.data;
+    expect(paused.tracks).toContainEqual({ category: "school", accepting: false });
+    expect(paused.changes).toHaveLength(1);
+    expect((await operator.send("put", `${endpoint}/school`, 200, { accepting: false })).body.data.changes).toHaveLength(1);
+    expect((await newStudent.send("get", "/exams", 200)).body.data.exams).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: school.id, acceptingNewAttempts: false }),
+      expect.objectContaining({ category: "college", practice: false }),
+    ]));
+    expect((await newStudent.send("post", route, 409)).body.error.code).toBe("EXAM_INTAKE_PAUSED");
+    expect((await continuing.send("post", route, 200)).body.data.id).toBe(original.id);
+    await continuing.send("post", `/attempts/${original.id}/submit`, 200, { revision: 0 });
+    await continuing.send("post", "/quotes", 200, { attemptId: original.id });
+    const reopened = (await operator.send("put", `${endpoint}/school`, 200, { accepting: true })).body.data;
+    expect(reopened.changes.map(({ accepting }: { accepting: boolean }) => accepting)).toEqual([true, false]);
+    await newStudent.send("post", route, 200);
+  });
+
+  it("rejects expired links and rate-limits password attempts for an unknown account", async () => {
+    const email = "limited@example.test";
+    const client = await browser();
+    await client.send("post", "/auth/register", 202, { email });
+    await db()`UPDATE users SET verification_expires_at = ${new Date(0)} WHERE email = ${email}`;
+    await client.send("post", "/auth/verify", 400, {
+      token: messages.get(`${email}:verify`), name: "Test account", password,
+    });
+    await client.send("post", "/auth/forgot-password", 202, { email });
+    expect(messages.has(`${email}:reset`)).toBe(false);
+
+    const credentials = { email: "unknown@example.test", password };
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await client.send("post", "/auth/login", 401, credentials);
+    }
+    const limited = await client.send("post", "/auth/login", 429, credentials);
+    expect(limited.body.error.code).toBe("RATE_LIMITED");
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
+  it("opens one versioned attempt, saves owned answers, and grades concurrent submissions once", async () => {
+    const student = await register("exam-student@example.test");
+    const other = await register("exam-other@example.test");
+    await request(app).get("/api/v1/plans").expect(200).expect(({ body }) => {
+      expect(body.data.plans).toMatchObject([
+        { category: "school", basePricePaise: 250_000 }, { category: "college", basePricePaise: 300_000 },
+      ]);
+    });
+    await request(app).get("/api/v1/exams").expect(401);
+    const exam = exams[0];
+    const start = `/exams/${exam.id}/attempts`;
+    const [first, retry] = await Promise.all([student.send("post", start, 200), student.send("post", start, 200)]);
+    expect(first.body.data.id).toBe(retry.body.data.id);
+    const path = `/attempts/${first.body.data.id}`;
+    await expect(publishExamVersions([{ ...exam, durationMinutes: 60 }])).rejects.toThrow("Increment the exam version");
+    const open = await student.send("get", path, 200);
+    expect(open.body.data).toMatchObject({ status: "started", revision: 0, exam: { version: 1, durationMinutes: 45 } });
+    expect(open.headers["cache-control"]).toBe("no-store");
+    expect(open.body.data.questions).toHaveLength(50);
+    expect(open.text).not.toContain("correctOptionId");
+    await other.send("get", path, 404);
+    await other.send("patch", `${path}/answers`, 404, { answers: [], revision: 0 });
+    await other.send("post", `${path}/submit`, 404, { revision: 0 });
+    await other.send("get", `${path}/result`, 404);
+    await student.send("get", `${path}/result`, 409);
+
+    const answers = exam.questions.slice(0, 48).map(({ id, correctOptionId }) => ({
+      questionId: id, optionId: correctOptionId,
+    }));
+    await student.send("patch", `${path}/answers`, 400, {
+      revision: 0, answers: [{ questionId: exam.questions[0].id, optionId: "invalid" }],
+    });
+    const saved = await student.send("patch", `${path}/answers`, 200, { revision: 0, answers });
+    expect(saved.body.data).toMatchObject({ revision: 1, answers });
+    await student.send("patch", `${path}/answers`, 200, { revision: 0, answers: [...answers].reverse() });
+    await student.send("patch", `${path}/answers`, 409, { revision: 0, answers: [] });
+    const restored = await student.send("get", path, 200);
+    expect(restored.body.data.answers).toEqual(answers);
+    await student.send("post", `${path}/submit`, 409, { revision: 0 });
+    const [result, repeat] = await Promise.all([
+      student.send("post", `${path}/submit`, 200, { revision: 1 }),
+      student.send("post", `${path}/submit`, 200, { revision: 1 }),
+    ]);
+    expect(result.body.data).toEqual(repeat.body.data);
+    expect(result.body.data).toMatchObject({
+      practice: true, scorePercent: 96, minimumScorePercent: 95, discountPercent: 50,
+      pricing: { category: "school", rulesVersion: 1, totalPaise: 125_000 },
+    });
+    expect((await student.send("get", `${path}/result`, 200)).body.data).toEqual(result.body.data);
+    await student.send("patch", `${path}/answers`, 409, { revision: 1, answers: [] });
+
+    const listing = await student.send("get", "/exams", 200);
+    expect(listing.body.data.currentAttempts).toMatchObject([{ id: first.body.data.id, status: "graded" }]);
+  });
+
+  it("expires attempts on the server and rejects writes from ineligible roles", async () => {
+    const email = "exam-expiry@example.test";
+    const student = await register(email);
+    const start = `/exams/${exams[1].id}/attempts`;
+    const { body } = await student.send("post", start, 200);
+    const id = body.data.id;
+    await db()`UPDATE exam_attempts SET expires_at = ${new Date(0)} WHERE _id = ${id}`;
+    const path = `/attempts/${id}`;
+    const expired = await student.send("post", `${path}/submit`, 409, { revision: 0 });
+    expect(expired.body.error.code).toBe("ATTEMPT_EXPIRED");
+    await student.send("patch", `${path}/answers`, 409, { answers: [], revision: 0 });
+    await student.send("get", `${path}/result`, 409);
+    expect((await student.send("get", path, 200)).body.data).toMatchObject({ status: "expired" });
+    expect((await student.send("post", start, 200)).body.data).toMatchObject({ id, status: "expired" });
+    await db()`UPDATE users SET roles = ARRAY['teacher'] WHERE email = ${email}`;
+    await student.send("post", start, 403);
+    await student.send("get", path, 403);
+  });
+
+  it("locks exam pricing and activates once from a signed webhook, even after retries or a forged checkout callback", async () => {
+    const student = await register("checkout-student@example.test");
+    const other = await register("checkout-other@example.test");
+    const practice = await gradedAttempt(student, exams[0]);
+    await student.send("post", "/quotes", 409, { attemptId: practice });
+
+    const attemptId = await gradedAttempt(student, published[0]);
+    await other.send("post", "/quotes", 404, { attemptId });
+    await student.send("post", "/quotes", 400, { attemptId, amount: 1 });
+    const { body: { data: quote } } = await student.send("post", "/quotes", 200, { attemptId });
+    expect(quote.pricing).toMatchObject({ scorePercent: 96, discountPercent: 50, totalPaise: 125_000 });
+    await db()`UPDATE quotes SET expires_at = ${new Date(0)} WHERE _id = ${quote.id}`;
+    await student.send("post", "/orders", 409, { quoteId: quote.id });
+    await student.send("post", "/quotes", 200, { attemptId });
+    await other.send("post", "/orders", 404, { quoteId: quote.id });
+    const [first, retry] = await Promise.all([
+      student.send("post", "/orders", 200, { quoteId: quote.id }),
+      student.send("post", "/orders", 200, { quoteId: quote.id }),
+    ]);
+    const { id } = first.body.data;
+    expect(id).toBe(retry.body.data.id);
+    const path = `/orders/${id}`;
+    await other.send("get", path, 404);
+    await other.send("post", `${path}/payment`, 404);
+    gateway.loseCreateResponse = true;
+    const prepared = (await student.send("post", `${path}/payment`, 200)).body.data;
+    expect(prepared).toMatchObject({ keyId: checkout.keyId, amountPaise: 125_000, currency: "INR" });
+    expect((await student.send("post", `${path}/payment`, 200)).body.data.orderId).toBe(prepared.orderId);
+    expect(await gateway.findOrders(first.body.data.orderNumber)).toHaveLength(1);
+
+    const payment = gateway.capture(prepared.orderId);
+    const confirmation = {
+      razorpay_order_id: prepared.orderId, razorpay_payment_id: payment.id,
+      razorpay_signature: createHmac("sha256", checkout.keySecret).update(`${prepared.orderId}|${payment.id}`).digest("hex"),
+    };
+    await student.send("post", `${path}/payment/verify`, 400, { ...confirmation, razorpay_signature: "0".repeat(64) });
+    await student.send("post", `${path}/payment/verify`, 200, confirmation);
+    await sendWebhook("failed-after-confirmation", "payment.failed", { ...payment, status: "failed", captured: false }).expect(204);
+    expect((await student.send("get", path, 200)).body.data).toMatchObject({ status: "pending", paymentStatus: "verifying" });
+    expect((await student.send("get", "/me/memberships", 200)).body.data).toEqual([]);
+    await sendWebhook("bad-signature", "payment.captured", payment, {}, false).expect(400);
+    await sendWebhook("wrong-amount", "payment.captured", { ...payment, amount: 1 }).expect(204);
+    expect((await db()`SELECT disposition FROM webhook_events WHERE _id = 'test:wrong-amount'`)[0]).toMatchObject({ disposition: "mismatch" });
+    expect((await db()`SELECT count(*) FROM memberships WHERE order_id = ${id}`)[0].count).toBe(0);
+
+    await Promise.all([
+      sendWebhook("captured", "payment.captured", payment).expect(204),
+      sendWebhook("captured", "payment.captured", payment).expect(204),
+    ]);
+    await sendWebhook("late-failed", "payment.failed", { ...payment, status: "failed", captured: false }).expect(204);
+    const order = (await student.send("get", path, 200)).body.data;
+    expect(order).toMatchObject({ status: "fulfilled", paymentStatus: "captured", receipt: { paymentId: payment.id } });
+    const member = (await student.send("get", "/me/memberships", 200)).body.data;
+    expect(member).toHaveLength(1);
+    expect(member[0]).toMatchObject({ orderId: id, status: "active", mode: "test", pricing: { totalPaise: 125_000 } });
+    expect((await db()`SELECT count(*) FROM webhook_events WHERE _id = 'test:captured'`)[0].count).toBe(1);
+  });
+
+  it("reconciles a missed capture, records disputes, and cancels access only after a full refund", async () => {
+    const student = await register("checkout-refund@example.test");
+    const attemptId = await gradedAttempt(student, published[1]);
+    const quote = (await student.send("post", "/quotes", 200, { attemptId })).body.data;
+    const { id } = (await student.send("post", "/orders", 200, { quoteId: quote.id })).body.data;
+    const path = `/orders/${id}`;
+    const { orderId } = (await student.send("post", `${path}/payment`, 200)).body.data;
+    const payment = gateway.capture(orderId);
+    await student.send("post", `${path}/payment/reconcile`, 200);
+    const order = (await student.send("get", path, 200)).body.data;
+    expect(order).toMatchObject({ status: "fulfilled", pricing: { totalPaise: 150_000 } });
+    await student.send("post", `${path}/refund-requests`, 200, { reason: "Please review this purchase." });
+    await student.send("get", "/finance/payment-review", 403);
+
+    const dispute = { id: "disp_fixture1", payment_id: payment.id, currency: "INR" };
+    await sendWebhook("dispute-won", "payment.dispute.won", payment, { dispute: { entity: { ...dispute, status: "won" } } }, true, 1700000002).expect(204);
+    await sendWebhook("dispute-open-late", "payment.dispute.created", payment, { dispute: { entity: { ...dispute, status: "open" } } }, true, 1700000001).expect(204);
+    expect((await student.send("get", path, 200)).body.data.disputeStatus).toBe("won");
+
+    const refund = { payment_id: payment.id, currency: "INR", status: "processed" };
+    const partial = { ...refund, id: "rfnd_fixture1", amount: 20_000 };
+    await sendWebhook("partial", "refund.processed", { ...payment, amount_refunded: 20_000 }, { refund: { entity: partial } }).expect(204);
+    await sendWebhook("same-partial", "refund.processed", payment, { refund: { entity: partial } }).expect(204);
+    expect((await student.send("get", path, 200)).body.data).toMatchObject({ status: "partially_refunded", refundedPaise: 20_000 });
+    expect((await student.send("get", "/me/memberships", 200)).body.data[0].status).toBe("active");
+
+    const remaining = { ...refund, id: "rfnd_fixture2", amount: 130_000 };
+    await sendWebhook("full", "refund.processed", { ...payment, status: "refunded", amount_refunded: 150_000 }, { refund: { entity: remaining } }).expect(204);
+    await sendWebhook("late-capture", "payment.captured", payment).expect(204);
+    expect((await student.send("get", path, 200)).body.data).toMatchObject({ status: "refunded", refundedPaise: 150_000 });
+    expect((await student.send("get", "/me/memberships", 200)).body.data[0].status).toBe("cancelled");
+    expect((await db()`SELECT count(*) FROM refunds WHERE order_id = ${id}`)[0].count).toBe(2);
+  });
+
+  it("retries a failed payment and keeps an earlier full refund from activating a late captured order", async () => {
+    const student = await register("checkout-late-capture@example.test");
+    const attemptId = await gradedAttempt(student, published[0]);
+    const quote = (await student.send("post", "/quotes", 200, { attemptId })).body.data;
+    const { id } = (await student.send("post", "/orders", 200, { quoteId: quote.id })).body.data;
+    const path = `/orders/${id}`;
+    const { orderId } = (await student.send("post", `${path}/payment`, 200)).body.data;
+    const gatewayOrder = await gateway.getOrder(orderId);
+    gatewayOrder.status = "attempted";
+    const failed: GatewayPayment = {
+      id: "pay_retryfailed", order_id: orderId, amount: gatewayOrder.amount, currency: "INR",
+      status: "failed", captured: false, amount_refunded: 0,
+    };
+    gateway.payments.set(failed.id, failed);
+    await sendWebhook("failed-attempt", "payment.failed", failed).expect(204);
+    expect((await student.send("get", path, 200)).body.data.paymentStatus).toBe("failed");
+    expect((await student.send("post", `${path}/payment`, 200)).body.data.orderId).toBe(orderId);
+
+    const payment = gateway.capture(orderId);
+    const refund = { id: "rfnd_early", payment_id: payment.id, currency: "INR", status: "processed", amount: payment.amount };
+    await sendWebhook("refund-before-paid", "refund.processed", {
+      ...payment, status: "refunded", amount_refunded: payment.amount,
+    }, { refund: { entity: refund } }).expect(204);
+    await sendWebhook("paid-after-refund", "order.paid", payment, { order: { entity: gatewayOrder } }).expect(204);
+    expect((await student.send("get", path, 200)).body.data).toMatchObject({ status: "refunded", refundedPaise: payment.amount });
+    expect((await db()`SELECT count(*) FROM memberships WHERE order_id = ${id}`)[0].count).toBe(0);
+  });
+
+  it("keeps resumes and PDF exports private, validates edits, and detects concurrent changes", async () => {
+    const owner = await register("resume-owner@example.test");
+    const other = await register("resume-other@example.test");
+    await owner.send("post", "/resumes", 403, { title: "Too early" });
+    await payMembership(owner, "resume-owner-paid");
+    await payMembership(other, "resume-other-paid");
+    const created = await owner.send("post", "/resumes", 201, { title: "Software resume" });
+    const resume = created.body.data;
+    const path = `/resumes/${resume.id}`;
+
+    expect(resume).toMatchObject({
+      title: "Software resume", template: "classic", revision: 0,
+      sections: { personal: { email: "resume-owner@example.test" } },
+    });
+    await request(app).get(`/api/v1${path}/pdf`).expect(401);
+    await request(app).patch(`/api/v1${path}`).set("Cookie", [...owner.state.values()].join("; ")).expect(403);
+    expect((await other.send("get", "/resumes", 200)).body.data).toEqual([]);
+    await other.send("get", path, 404);
+    await other.send("get", `${path}/pdf`, 404);
+    await other.send("delete", path, 404);
+
+    const update = {
+      title: resume.title, template: "modern", revision: 0,
+      sections: {
+        personal: {
+          ...resume.sections.personal, fullName: "Anika Rao", headline: "Software developer",
+          website: "https://example.test/portfolio", summary: "I build tools for learners.",
+        },
+        education: [{ qualification: "BSc", institution: "Institute", dates: "2022 - 2025", description: "" }],
+        skills: ["TypeScript", "PostgreSQL"],
+        experience: [{ title: "Intern", organization: "Studio", dates: "2025", location: "", description: "Built an editor." }],
+        projects: [{ name: "Portal", role: "Developer", url: "https://example.test/portal", description: "" }],
+        achievements: [{ title: "Award", issuer: "Institute", date: "2025", description: "" }],
+      },
+    };
+    await other.send("patch", path, 404, update);
+    await owner.send("patch", path, 400, { ...update, userId: resume.id });
+    await owner.send("patch", path, 400, {
+      ...update, sections: { ...update.sections, projects: [{ ...update.sections.projects[0], url: "javascript:alert(1)" }] },
+    });
+    const saved = await owner.send("patch", path, 200, update);
+    expect(saved.body.data).toMatchObject({ template: "modern", revision: 1, sections: update.sections });
+    await owner.send("patch", path, 200, update);
+    await owner.send("patch", path, 409, { ...update, title: "Stale changes" });
+    expect((await owner.send("get", path, 200)).body.data.title).toBe(update.title);
+    await owner.send("get", `${path}/pdf?revision=0`, 409);
+    const pdf = await owner.send("get", `${path}/pdf?revision=1`, 200);
+    expect(pdf.headers["content-type"]).toMatch(/^application\/pdf/);
+    expect(pdf.headers["cache-control"]).toBe("private, no-store");
+    expect(pdf.headers["content-disposition"]).toMatch(/^attachment; filename="?resume\.pdf"?$/);
+    expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
+
+    await owner.send("delete", path, 204);
+    await owner.send("get", path, 404);
+    await owner.send("get", `${path}/pdf`, 404);
+  });
+
+  it("requires a published exam, confirmed membership payment and saved resume before opening the dashboard", async () => {
+    await request(app).get("/api/v1/me/dashboard").expect(401);
+    await request(app).get("/api/v1/me/onboarding").expect(401);
+    const email = "dashboard-student@example.test";
+    const student = await register(email);
+    const other = await register("dashboard-other@example.test");
+    const progress = async (client = student) => (await client.send("get", "/me/onboarding", 200)).body.data;
+    expect(await progress()).toEqual({ step: "exam" });
+    await student.send("get", "/me/dashboard", 403);
+    await student.send("get", "/resumes", 403);
+    await gradedAttempt(student, exams[0]);
+    expect(await progress()).toEqual({ step: "exam" });
+    const attemptId = await gradedAttempt(student, published[0]);
+    expect(await progress()).toEqual({ step: "payment", attemptId });
+    const quote = (await student.send("post", "/quotes", 200, { attemptId })).body.data;
+    const order = (await student.send("post", "/orders", 200, { quoteId: quote.id })).body.data;
+    expect(await progress()).toEqual({ step: "payment", orderId: order.id });
+    await student.send("get", "/me/dashboard", 403);
+    await student.send("post", "/resumes", 403, { title: "Awaiting payment" });
+    expect(await progress(other)).toEqual({ step: "exam" });
+    await other.send("get", "/me/dashboard", 403);
+    await student.send("get", "/admin/reports", 403);
+    await student.send("get", "/admin/users", 403);
+
+    const payment = (await student.send("post", `/orders/${order.id}/payment`, 200)).body.data;
+    await sendWebhook("dashboard-capture", "payment.captured", gateway.capture(payment.orderId)).expect(204);
+    expect(await progress()).toEqual({ step: "resume" });
+    const draft = (await student.send("post", "/resumes", 201, { title: "Private dashboard draft" })).body.data;
+    expect(await progress()).toEqual({ step: "resume", resumeId: draft.id });
+    await student.send("get", "/me/dashboard", 403);
+    await student.send("patch", `/resumes/${draft.id}`, 200, {
+      title: draft.title, template: draft.template, sections: draft.sections, revision: draft.revision,
+    });
+    expect(await progress()).toEqual({ step: "dashboard" });
+    const userId = (await student.send("get", "/me", 200)).body.data.id;
+    const otherId = (await other.send("get", "/me", 200)).body.data.id;
+    const [courseId, lessonId, lectureEnrollment, otherEnrollment, assessmentId, classId, classAssessmentId] =
+      Array.from({ length: 7 }, () => newId());
+    const sql = db();
+    await sql`INSERT INTO learning_courses (_id, module, title, description, price_paise, status)
+      VALUES (${courseId}, 'schooling', 'Dashboard course', 'Dashboard course', 0, 'published')`;
+    await sql`INSERT INTO learning_lessons (_id, course_id, sequence, title, content)
+      VALUES (${lessonId}, ${courseId}, 1, 'Lesson one', 'Private lesson content')`;
+    await sql`INSERT INTO learning_enrollments (_id, user_id, course_id, price_paise, status)
+      VALUES (${lectureEnrollment}, ${userId}, ${courseId}, 0, 'active'),
+        (${otherEnrollment}, ${otherId}, ${courseId}, 0, 'active')`;
+    await sql`INSERT INTO learning_progress (enrollment_id, lesson_id, course_id)
+      VALUES (${lectureEnrollment}, ${lessonId}, ${courseId})`;
+    await sql`INSERT INTO learning_assessments (_id, course_id) VALUES (${assessmentId}, ${courseId})`;
+    await sql`INSERT INTO learning_assessment_versions (assessment_id, version, status, definition)
+      VALUES (${assessmentId}, 1, 'published', '{"title":"Dashboard assessment","required":true,"correctOptionId":"secret"}')`;
+    await sql`INSERT INTO learning_academic_programs
+      (course_id, starts_on, ends_on, exam_opens_at, exam_closes_at, results_at, internship_starts_on, internship_ends_on, assessment_id, version)
+      VALUES (${courseId}, '2025-01-01', '2025-11-01', now() - interval '1 hour', now(), now() + interval '1 day',
+        '2099-01-01', '2099-03-01', ${assessmentId}, 1)`;
+    await sql`INSERT INTO learning_assessment_attempts (_id, assessment_id, version, course_id, enrollment_id, number, status, result)
+      VALUES (${newId()}, ${assessmentId}, 1, ${courseId}, ${lectureEnrollment}, 1, 'graded', '{"passed":true,"scorePercent":78}'),
+        (${newId()}, ${assessmentId}, 1, ${courseId}, ${otherEnrollment}, 1, 'graded', '{"passed":true,"scorePercent":99}')`;
+    await sql`INSERT INTO teaching_classes (_id, title, teacher_id) VALUES (${classId}, 'Dashboard class', ${otherId})`;
+    await sql`INSERT INTO teaching_roster (class_id, student_id) VALUES (${classId}, ${userId}), (${classId}, ${otherId})`;
+    await sql`INSERT INTO teaching_assessments (_id, class_id, title, instructions, max_points)
+      VALUES (${classAssessmentId}, ${classId}, 'Class exercise', 'Private exercise directions', 10)`;
+    await sql`INSERT INTO teaching_marks (assessment_id, class_id, student_id, points)
+      VALUES (${classAssessmentId}, ${classId}, ${userId}, 7), (${classAssessmentId}, ${classId}, ${otherId}, 9)`;
+    const card = await student.send("get", "/me/dashboard", 200);
+    expect(card.headers["cache-control"]).toBe("private, no-store");
+    expect(card.body.data).toMatchObject({
+      account: { email }, checkoutMode: "test",
+      memberships: [{ orderId: order.id, status: "active", mode: "test" }],
+      orders: [{ id: order.id, status: "fulfilled" }], resumes: [{ id: draft.id, title: draft.title }],
+    });
+    expect(card.body.data.examResults).toContainEqual({ attemptId, scorePercent: 96, discountPercent: 50 });
+    expect(card.text).not.toMatch(/correctOptionId|passwordHash|"sections":/);
+    expect(card.body.data.learning).toMatchObject({
+      enrollments: [{ id: lectureEnrollment, completedLessons: 1, requiredAssessments: 1, passedRequiredAssessments: 0 }],
+      classes: [{ id: classId, title: "Dashboard class" }],
+      attempts: [{ enrollmentId: lectureEnrollment, attempt: { status: "graded", title: "Dashboard assessment" } }],
+      classAssessments: [{ id: classAssessmentId, title: "Class exercise", points: 7 }],
+    });
+    expect(card.body.data.learning.attempts[0].attempt.result).toBeUndefined();
+    expect(card.text).not.toContain(otherEnrollment);
+    await sql`UPDATE learning_academic_programs SET results_at = exam_closes_at WHERE course_id = ${courseId}`;
+    const released = await student.send("get", "/me/dashboard", 200);
+    expect(released.body.data.learning.attempts[0].attempt.result.scorePercent).toBe(78);
+    await sql`UPDATE teaching_roster SET active = false WHERE class_id = ${classId} AND student_id = ${userId}`;
+    expect((await student.send("get", "/me/dashboard", 200)).body.data.learning).toMatchObject({ classes: [], classAssessments: [] });
+
+    await db()`UPDATE memberships SET starts_at = now() - interval '1 year', ends_at = now() - interval '1 day' WHERE order_id = ${order.id}`;
+    expect(await progress()).toEqual({ step: "dashboard" });
+    await db()`UPDATE memberships SET mode = 'live' WHERE order_id = ${order.id}`;
+    expect(await progress()).toEqual({ step: "exam" });
+    await db()`UPDATE memberships SET mode = 'test', status = 'cancelled' WHERE order_id = ${order.id}`;
+    await student.send("get", "/me/dashboard", 403);
+    await db()`UPDATE users SET roles = ARRAY['teacher'] WHERE email = ${email}`;
+    expect(await progress()).toEqual({ step: "dashboard", workspace: "teacher" });
+    expect((await student.send("get", "/me/dashboard", 200)).body.data).toMatchObject({ exams: null, resumes: [] });
+  });
+
+  it("reports cohort conversion and ledger totals by payment mode and gives admins safe, paginated account records", async () => {
+    await request(app).get("/api/v1/admin/reports").expect(401);
+    const email = "dashboard-admin@example.test";
+    const operator = await register(email);
+    const totp = await enroll(operator);
+    await bootstrapSuperAdmin(email);
+    await operator.send("post", "/auth/login", 200, { email, password });
+    await operator.send("post", "/auth/mfa/verify", 200, { code: totp.generate() });
+    const reportPath = "/admin/reports?mode=test&days=7";
+    const before = (await operator.send("get", reportPath, 200)).body.data;
+    await operator.send("get", "/admin/reports?mode=something&days=7", 400);
+    await operator.send("get", "/admin/reports?days=1", 400);
+
+    const studentEmail = "dashboard-report-student@example.test";
+    const student = await register(studentEmail);
+    const attemptId = await gradedAttempt(student, published[1]);
+    await gradedAttempt(student, exams[0]);
+    const quote = (await student.send("post", "/quotes", 200, { attemptId })).body.data;
+    const order = (await student.send("post", "/orders", 200, { quoteId: quote.id })).body.data;
+    const checkout = (await student.send("post", `/orders/${order.id}/payment`, 200)).body.data;
+    const capture = gateway.capture(checkout.orderId);
+    await sendWebhook("report-capture", "payment.captured", capture).expect(204);
+    const refund = { id: "rfnd_report", payment_id: capture.id, currency: "INR", status: "processed", amount: 10_000 };
+    await sendWebhook("report-refund", "refund.processed", { ...capture, amount_refunded: 10_000 },
+      { refund: { entity: refund } }).expect(204);
+
+    const response = await operator.send("get", reportPath, 200);
+    const report = response.body.data;
+    expect(report).toMatchObject({
+      mode: "test", days: 7, activeMemberships: before.activeMemberships + 1,
+      funnel: {
+        registered: before.funnel.registered + 1,
+        startedExam: before.funnel.startedExam + 1, paid: before.funnel.paid + 1,
+      },
+      payments: {
+        ordersPlaced: before.payments.ordersPlaced + 1, capturedOrders: before.payments.capturedOrders + 1,
+        grossPaise: before.payments.grossPaise + 150_000, refundedPaise: before.payments.refundedPaise + 10_000,
+        netCapturedPaise: before.payments.netCapturedPaise + 140_000,
+      },
+    });
+    expect(report.orders).toEqual(expect.arrayContaining([expect.objectContaining({ id: order.id, status: "partially_refunded" })]));
+    expect(response.text).not.toContain("correctOptionId");
+    expect((await operator.send("get", "/admin/reports?mode=live&days=90", 200)).body.data).toMatchObject({
+      activeMemberships: 0, funnel: { paid: 0 }, payments: { grossPaise: 0, refundedPaise: 0 }, orders: [],
+    });
+
+    const directory = await operator.send("get", `/admin/users?email=${encodeURIComponent(studentEmail.toUpperCase())}`, 200);
+    expect(directory.body.data.accounts).toHaveLength(1);
+    expect(Object.keys(directory.body.data.accounts[0]).sort()).toEqual(["email", "id", "name", "registeredAt", "roles", "status"]);
+    expect(directory.body.data.accounts[0].email).toBe(studentEmail);
+    await operator.send("get", "/admin/users?after=invalid", 400);
+
+    const sql = db();
+    const pending = Array.from({ length: 26 }, (_, index) => ({ _id: newId(), email: `dashboard-pending-${index}@example.test` }));
+    await sql`INSERT INTO users ${sql(pending, "_id", "email")}`;
+    const first = (await operator.send("get", "/admin/users?status=pending", 200)).body.data;
+    const second = (await operator.send("get", `/admin/users?status=pending&after=${first.nextCursor}`, 200)).body.data;
+    expect(first.accounts).toHaveLength(25);
+    expect(second.accounts.length).toBeGreaterThan(0);
+    expect(new Set([...first.accounts, ...second.accounts].map(({ id }) => id)).size).toBe(25 + second.accounts.length);
+  });
+});

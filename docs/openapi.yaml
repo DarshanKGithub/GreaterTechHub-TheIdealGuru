@@ -1,0 +1,1088 @@
+openapi: 3.1.0
+info:
+  title: The Ideal Guru API
+  version: 0.6.0
+  description: >-
+    Browser writes require the configured Origin and the X-CSRF-Token returned by
+    /auth/csrf. Keep the session and CSRF cookies on same-origin requests.
+    The Razorpay webhook uses gateway signature authentication.
+servers:
+  - url: /api/v1
+paths:
+  /auth/csrf:
+    get:
+      operationId: getCsrfToken
+      responses:
+        "200":
+          description: Returns data.token and sets an HttpOnly CSRF cookie if needed.
+  /auth/register:
+    post:
+      operationId: register
+      requestBody:
+        $ref: "#/components/requestBodies/Email"
+      responses:
+        "202":
+          description: Request accepted. Pending accounts can receive a verification link.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /auth/verify:
+    post:
+      operationId: verifyRegistration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, name, password]
+              properties:
+                token:
+                  type: string
+                  description: Single-use token from the verification link.
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                password:
+                  $ref: "#/components/schemas/NewPassword"
+      responses:
+        "200":
+          description: Account verified. The user can now sign in.
+        "400":
+          description: The input is invalid or the link has expired or been used.
+  /auth/login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        "200":
+          description: Returns data.status authenticated and sets session cookies, or returns mfa_required and sets a challenge cookie.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /auth/mfa/verify:
+    post:
+      operationId: verifyLoginChallenge
+      requestBody:
+        $ref: "#/components/requestBodies/AuthenticatorCode"
+      responses:
+        "200":
+          description: Challenge completed. Sets the access and refresh cookies.
+        "400":
+          description: Authenticator code is invalid or already used.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      security: [{ RefreshCookie: [] }]
+      responses:
+        "200":
+          description: Rotates both session cookies and returns the account.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "409":
+          description: Another request recently rotated this token. No tokens are issued.
+  /auth/logout:
+    post:
+      operationId: logout
+      responses:
+        "204":
+          description: Revokes the current session and clears the session and challenge cookies.
+  /auth/forgot-password:
+    post:
+      operationId: requestPasswordReset
+      requestBody:
+        $ref: "#/components/requestBodies/Email"
+      responses:
+        "202":
+          description: Request accepted. A verified account can receive a reset link.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                  description: Single-use token from the reset link.
+                password:
+                  $ref: "#/components/schemas/NewPassword"
+      responses:
+        "200":
+          description: Password changed and earlier sessions invalidated.
+        "400":
+          description: The input is invalid or the link has expired or been used.
+  /me:
+    get:
+      operationId: getAccount
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          $ref: "#/components/responses/Account"
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+    patch:
+      operationId: updateAccount
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+      responses:
+        "200":
+          $ref: "#/components/responses/Account"
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /me/mfa/setup:
+    post:
+      operationId: startAuthenticatorSetup
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        "200":
+          description: Returns data.secret, a short-lived setup key to enter in an authenticator app.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "409":
+          description: MFA is already enabled.
+  /me/mfa/enable:
+    post:
+      operationId: enableAuthenticator
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        $ref: "#/components/requestBodies/AuthenticatorCode"
+      responses:
+        "200":
+          description: Enables MFA and invalidates earlier sessions. Sign in again.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /admin/access:
+    get:
+      operationId: getAdminAccess
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns data.canManageRoles for an admin or super admin.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/users/lookup:
+    post:
+      operationId: findAccountByEmail
+      description: Requires super admin access.
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        $ref: "#/components/requestBodies/Email"
+      responses:
+        "200":
+          $ref: "#/components/responses/Account"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Verified account was not found.
+  /admin/users/{id}/roles:
+    patch:
+      operationId: setAccountRoles
+      description: Requires super admin access. Replaces assigned roles and invalidates existing sessions when roles change.
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [roles]
+              properties:
+                roles:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items:
+                    type: string
+                    enum: [student, parent, teacher, counsellor, employer, partner, finance, support, admin]
+      responses:
+        "200":
+          $ref: "#/components/responses/Account"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The account must enable MFA before receiving a privileged role.
+  /admin/role-audit:
+    get:
+      operationId: listRecentRoleChanges
+      description: Requires super admin access.
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the 25 latest role changes in reverse chronological order.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /me/onboarding:
+    get:
+      operationId: getMemberOnboarding
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the next step (exam, payment, resume, or dashboard) and any owned attempt, order, or resume ID needed to continue.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /me/dashboard:
+    get:
+      operationId: getMemberDashboard
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the signed-in account, active memberships, recent and relevant orders, exam summaries, and recent resume summaries. Exam and resume summaries require the Student role.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          description: Student-only accounts must complete the published exam, confirmed membership payment and first resume save.
+  /admin/reports:
+    get:
+      operationId: getAdminReport
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: query
+          name: days
+          schema: { type: integer, enum: [7, 30, 90], default: 30 }
+        - in: query
+          name: mode
+          description: Defaults to the configured Razorpay mode, or Test if checkout is disabled.
+          schema: { type: string, enum: [test, live] }
+      responses:
+        "200":
+          description: Returns the registration cohort, captured and refunded totals in paise, current active memberships, recent orders, exam version summaries, and membership pricing. Requires Admin or Super admin.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/super-admin/reports:
+    get:
+      operationId: getSuperAdminReport
+      description: Returns the same membership report as the admin dashboard. Requires a Super Admin session established with MFA.
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: query
+          name: days
+          schema: { type: integer, enum: [7, 30, 90], default: 30 }
+        - in: query
+          name: mode
+          description: Defaults to the configured Razorpay mode, or Test if checkout is disabled.
+          schema: { type: string, enum: [test, live] }
+      responses:
+        "200":
+          description: Returns the membership report for the requested period and payment mode.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/super-admin/exam-intake:
+    get:
+      operationId: getExamIntakeSettings
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns intake settings by membership track and the ten most recent audited changes.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/super-admin/exam-intake/{category}:
+    put:
+      operationId: setExamIntake
+      description: Changes whether new published attempts can start for the specified track. Active attempts can continue.
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: path
+          name: category
+          required: true
+          schema: { type: string, enum: [school, college] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [accepting]
+              properties:
+                accepting: { type: boolean }
+      responses:
+        "200":
+          description: Returns current intake settings and recent audited changes.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/users:
+    get:
+      operationId: listAdminAccounts
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: query
+          name: email
+          description: Matches one normalized email address.
+          schema: { type: string, format: email }
+        - in: query
+          name: status
+          schema: { type: string, enum: [active, pending] }
+        - in: query
+          name: after
+          description: Pass the nextCursor from a previous response with the same filters.
+          schema: { type: string, pattern: '^[0-9a-f]{24}$' }
+      responses:
+        "200":
+          description: Returns up to 25 accounts with identity, verification status, roles, registered time, and a next-page cursor. Requires Admin or Super admin.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /plans:
+    get:
+      operationId: getMembershipPlans
+      responses:
+        "200":
+          description: Returns current School and College base prices and discount tiers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [plans, discountTiers]
+                    properties:
+                      plans:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/MembershipPlan"
+                      discountTiers:
+                        type: array
+                        items:
+                          type: object
+                          required: [minimumScorePercent, discountPercent]
+                          properties:
+                            minimumScorePercent:
+                              type: integer
+                            discountPercent:
+                              type: integer
+                  meta:
+                    $ref: "#/components/schemas/EmptyMeta"
+  /exams:
+    get:
+      operationId: listMembershipExams
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns current exam definitions and the student's current and recent older attempt summaries.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /exams/{id}/attempts:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+        description: Version-specific ID from the exam listing.
+    post:
+      operationId: startMembershipExam
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Starts the timer and returns the attempt summary. A retry returns the same attempt without restarting the timer.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The selected exam version is unavailable for new attempts.
+  /attempts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AttemptId"
+    get:
+      operationId: getExamAttempt
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the effective status and server time. Started attempts include public questions, saved answers, and revision. Graded attempts include their immutable result.
+        "404":
+          description: Attempt not found for the signed-in student.
+  /attempts/{id}/answers:
+    parameters:
+      - $ref: "#/components/parameters/AttemptId"
+    patch:
+      operationId: saveMembershipExamAnswers
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, answers]
+              properties:
+                revision:
+                  type: integer
+                  minimum: 0
+                answers:
+                  description: Complete current selection. Omit an answer to clear that selection.
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [questionId, optionId]
+                    properties:
+                      questionId:
+                        type: string
+                      optionId:
+                        type: string
+      responses:
+        "200":
+          description: Returns the saved answers, updated revision, and server time.
+        "400":
+          description: A question or option is invalid or a question was answered more than once.
+        "404":
+          description: Attempt not found for the signed-in student.
+        "409":
+          description: The revision changed, time expired, or the attempt was already submitted.
+  /attempts/{id}/submit:
+    parameters:
+      - $ref: "#/components/parameters/AttemptId"
+    post:
+      operationId: submitMembershipExam
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                revision:
+                  type: integer
+                  minimum: 0
+      responses:
+        "200":
+          $ref: "#/components/responses/MembershipExamResult"
+        "404":
+          description: Attempt not found for the signed-in student.
+        "409":
+          description: The answer revision changed or time expired. A retry of a finalized attempt returns the saved result.
+  /attempts/{id}/result:
+    parameters:
+      - $ref: "#/components/parameters/AttemptId"
+    get:
+      operationId: getMembershipExamResult
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          $ref: "#/components/responses/MembershipExamResult"
+        "404":
+          description: Attempt not found for the signed-in student.
+        "409":
+          description: The exam was not submitted or expired.
+  /quotes:
+    post:
+      operationId: createMembershipQuote
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [attemptId]
+              properties:
+                attemptId:
+                  type: string
+                  pattern: '^[0-9a-f]{24}$'
+      responses:
+        "200":
+          description: Returns the owned exam pricing snapshot and a 15-minute quote expiry.
+        "404":
+          description: Exam attempt not found for this student.
+        "409":
+          description: An eligible graded exam is required.
+  /orders:
+    post:
+      operationId: createMembershipOrder
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [quoteId]
+              properties:
+                quoteId:
+                  type: string
+                  pattern: '^[0-9a-f]{24}$'
+      responses:
+        "200":
+          description: Returns the saved order for the quote's exam attempt, creating it on the first successful request.
+        "409":
+          description: Quote expired or the account already has an open order or active membership for the track.
+  /orders/{id}:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: getMembershipOrder
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the student's order, pricing, payment/refund status, and receipt once settled.
+        "404":
+          description: Order not found for this account.
+  /orders/{id}/payment:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: prepareRazorpayCheckout
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the public key ID, gateway order ID, amount in paise, and INR currency for Razorpay Checkout.
+        "409":
+          description: Payment is already in progress, the order is settled, or the gateway details require review.
+        "502":
+          description: Razorpay is unavailable. Retry against the same application order.
+  /orders/{id}/payment/verify:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: verifyBrowserPaymentConfirmation
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [razorpay_order_id, razorpay_payment_id, razorpay_signature]
+              properties:
+                razorpay_order_id:
+                  type: string
+                razorpay_payment_id:
+                  type: string
+                razorpay_signature:
+                  type: string
+                  pattern: '^[a-fA-F0-9]{64}$'
+      responses:
+        "200":
+          description: Records a verified gateway observation and returns current order status.
+        "400":
+          description: Invalid checkout confirmation signature or payload.
+        "409":
+          description: Payment details differ from the application order.
+  /orders/{id}/payment/reconcile:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: reconcileMembershipOrder
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Independently checks the gateway order and captured payment and applies any verified settlement.
+        "409":
+          description: Payment details differ from the application order.
+  /orders/{id}/refund-requests:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: requestMembershipRefund
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 300
+      responses:
+        "200":
+          description: Returns the order with a refund request for staff review.
+        "409":
+          description: The order does not have a payment eligible for a refund request.
+  /webhooks/razorpay:
+    post:
+      operationId: receiveRazorpayWebhook
+      parameters:
+        - in: header
+          name: X-Razorpay-Signature
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: X-Razorpay-Event-Id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+            description: Original signed Razorpay payload, verified before JSON parsing.
+      responses:
+        "204":
+          description: Event disposition persisted, or the event was already handled.
+        "400":
+          description: Invalid signature, event ID, or event envelope.
+        "503":
+          description: Checkout or its database is unavailable. Retry delivery.
+  /me/orders:
+    get:
+      operationId: listMyMembershipOrders
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns up to 30 recent membership orders owned by the signed-in account.
+  /me/memberships:
+    get:
+      operationId: listMyMemberships
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns up to 30 recent memberships with effective active, expired, or cancelled status.
+  /finance/payment-review:
+    get:
+      operationId: reviewMembershipPayments
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns recent refund requests and disputes to authorized staff.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /resumes:
+    get:
+      operationId: listPrivateResumes
+      description: Student-only accounts require a confirmed membership payment.
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns title, template, and modification time for each resume owned by the signed-in student.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: createPrivateResume
+      description: Student-only accounts require a confirmed membership payment.
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201":
+          description: Creates a Classic draft and returns the editable fields and revision.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /resumes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResumeId"
+    get:
+      operationId: getPrivateResume
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the owned draft, template, and edit revision.
+        "404":
+          description: Resume not found for this account.
+    patch:
+      operationId: updatePrivateResume
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeUpdate"
+      responses:
+        "200":
+          description: Returns the saved draft and new revision.
+        "400":
+          description: Invalid title, template, fields, or revision.
+        "404":
+          description: Resume not found for this account.
+        "409":
+          description: The saved revision changed. Reload it before replacing its contents.
+    delete:
+      operationId: deletePrivateResume
+      security: [{ AccessCookie: [] }]
+      responses:
+        "204":
+          description: Deletes the owned resume.
+        "404":
+          description: Resume not found for this account.
+  /resumes/{id}/pdf:
+    parameters:
+      - $ref: "#/components/parameters/ResumeId"
+    get:
+      operationId: downloadPrivateResumePdf
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: query
+          name: revision
+          description: Optionally require that the saved draft still matches this revision.
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: A server-rendered PDF for the owned and saved resume.
+          headers:
+            Cache-Control:
+              schema: { const: "private, no-store" }
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "404":
+          description: Resume not found for this account.
+        "409":
+          description: The saved revision changed. Reload the resume before exporting.
+        "422":
+          description: A character in the resume is outside the available PDF fonts.
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Check whether the API process is running
+      responses:
+        "200":
+          description: The API process is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    properties:
+                      status:
+                        const: live
+                  meta:
+                    $ref: "#/components/schemas/EmptyMeta"
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Check whether the API can serve requests
+      responses:
+        "200":
+          description: PostgreSQL is connected or disabled for local development.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [status, database]
+                    properties:
+                      status:
+                        const: ready
+                      database:
+                        enum: [connected, disabled]
+                  meta:
+                    $ref: "#/components/schemas/EmptyMeta"
+        "503":
+          description: The configured PostgreSQL connection is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  parameters:
+    ResumeId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{24}$'
+    OrderId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{24}$'
+    AttemptId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{24}$'
+  securitySchemes:
+    AccessCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-tig_access
+      description: The cookie is named tig_access for HTTP development origins.
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-tig_refresh
+      description: The cookie is named tig_refresh for HTTP development origins.
+  requestBodies:
+    Email:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [email]
+            properties:
+              email:
+                type: string
+                format: email
+                maxLength: 254
+    AuthenticatorCode:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [code]
+            properties:
+              code:
+                type: string
+                pattern: '^[0-9]{6}$'
+  responses:
+    MembershipExamResult:
+      description: Finalized score and versioned membership pricing snapshot, including a flag for practice exams.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, meta]
+            properties:
+              data:
+                $ref: "#/components/schemas/MembershipExamResult"
+              meta:
+                $ref: "#/components/schemas/EmptyMeta"
+    Account:
+      description: Verified account information.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, meta]
+            properties:
+              data:
+                $ref: "#/components/schemas/Account"
+              meta:
+                $ref: "#/components/schemas/EmptyMeta"
+    SignInRequired:
+      description: Sign-in credentials or the session are invalid or expired.
+    Forbidden:
+      description: The account lacks permission or the origin or CSRF token is invalid.
+    RateLimited:
+      description: The request limit was exceeded.
+  schemas:
+    ResumeUpdate:
+      type: object
+      additionalProperties: false
+      required: [title, template, revision, sections]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        template: { enum: [classic, modern] }
+        revision: { type: integer, minimum: 0 }
+        sections:
+          type: object
+          additionalProperties: false
+          required: [personal, education, skills, projects, experience, achievements]
+          properties:
+            personal:
+              type: object
+              additionalProperties: { type: string }
+              required: [fullName, headline, email, phone, location, website, summary]
+            education:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                additionalProperties: { type: string }
+                required: [qualification, institution, dates, description]
+            skills:
+              type: array
+              maxItems: 30
+              items: { type: string, maxLength: 90 }
+            projects:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                additionalProperties: { type: string }
+                required: [name, role, url, description]
+            experience:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                additionalProperties: { type: string }
+                required: [title, organization, dates, location, description]
+            achievements:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                additionalProperties: { type: string }
+                required: [title, issuer, date, description]
+    MembershipPlan:
+      type: object
+      required: [category, billingPeriod, version, currency, basePricePaise]
+      properties:
+        category:
+          enum: [school, college]
+        billingPeriod:
+          enum: [year, semester]
+        version:
+          type: integer
+        currency:
+          const: INR
+        basePricePaise:
+          type: integer
+    MembershipExamResult:
+      type: object
+      required: [practice, correctCount, questionCount, scorePercent, minimumScorePercent, discountPercent, pricing, finalizedAt]
+      properties:
+        practice:
+          type: boolean
+        correctCount:
+          type: integer
+        questionCount:
+          const: 50
+        scorePercent:
+          type: number
+        minimumScorePercent:
+          type: integer
+        discountPercent:
+          type: integer
+        finalizedAt:
+          type: string
+          format: date-time
+        pricing:
+          allOf:
+            - $ref: "#/components/schemas/MembershipPlan"
+            - type: object
+              required: [rulesVersion, discountAmountPaise, totalPaise]
+              properties:
+                rulesVersion:
+                  type: integer
+                discountAmountPaise:
+                  type: integer
+                totalPaise:
+                  type: integer
+    Account:
+      type: object
+      required: [id, email, name, roles, mfaEnabled]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [student, parent, teacher, counsellor, employer, partner, finance, support, admin, super_admin]
+        mfaEnabled:
+          type: boolean
+    NewPassword:
+      type: string
+      minLength: 12
+      maxLength: 128
+    EmptyMeta:
+      type: object
+      additionalProperties: false
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+              format: uuid

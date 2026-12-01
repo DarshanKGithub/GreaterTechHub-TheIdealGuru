@@ -1,0 +1,46 @@
+.brand {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.055em;
+}
+
+.mark {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 11px;
+  color: #d8f878;
+  background: #102c26;
+}
+
+.mark::before,
+.mark::after,
+.mark span {
+  position: absolute;
+  width: 7px;
+  height: 17px;
+  border-radius: 100% 100% 100% 15%;
+  background: currentColor;
+  content: "";
+}
+
+.mark::before { transform: translate(-5px, 1px) rotate(-34deg) scale(.76); }
+.mark::after { transform: translate(5px, 1px) rotate(34deg) scale(.76); }
+.mark span { transform: translateY(-3px); }
+
+@media (max-width: 760px) {
+  .brand { gap: 7px; font-size: 19px; }
+  .mark { width: 31px; height: 31px; }
+}
+
+@media (max-width: 400px) {
+  .brand { font-size: 17px; }
+}

@@ -1,0 +1,381 @@
+"use client";
+
+import Link from "next/link";
+import NextImage from "next/image";
+import { useEffect, useState } from "react";
+import {
+  learningModuleLabels,
+  languageCourseOptions,
+  coachingCategoryLabels,
+  talentHuntTiers,
+  type CourseSummary,
+  type LearningModule,
+} from "@tig/contracts";
+import { buttonClass, fieldClass, linkClass, Notice } from "@/components/account-ui";
+import { rupees } from "@/features/membership/labels";
+import { publicGet, accountMutation, ApiRequestError, errorMessage } from "@/lib/auth-api";
+import { CoursePaymentLink } from "./course-payment-link";
+import { contestTime, ProgramCalendar } from "./program-calendar";
+import styles from "@/app/(public)/learning/learning.module.css";
+
+export const coursePrice = (pricePaise: number | null) =>
+  pricePaise === null ? "Price to be confirmed" : pricePaise === 0 ? "Free" : rupees(pricePaise);
+
+const moduleColors: Record<LearningModule, { bg: string; text: string; tagType: string }> = {
+  "english-language": { bg: "#e7f1dc", text: "#102c26", tagType: "" },
+  schooling: { bg: "#e7f1dc", text: "#102c26", tagType: "program" },
+  "college-programs": { bg: "#efe0bd", text: "#775422", tagType: "program" },
+  "competitive-coaching": { bg: "#f9efda", text: "#745321", tagType: "coaching" },
+  "certified-courses": { bg: "#e4f0f6", text: "#305c74", tagType: "certified" },
+  "talent-hunt": { bg: "#e7f1dc", text: "#102c26", tagType: "" },
+  "foreign-languages": { bg: "#f1e9fa", text: "#593c72", tagType: "language" },
+};
+
+const moduleGradients: Record<LearningModule, string> = {
+  "english-language": "linear-gradient(135deg, #d8f878 0%, #a8e6cf 50%, #88d8b0 100%)",
+  schooling: "linear-gradient(135deg, #a8e6cf 0%, #88d8b0 50%, #7fcdcd 100%)",
+  "college-programs": "linear-gradient(135deg, #f9efda 0%, #efe0bd 50%, #e4d5a6 100%)",
+  "competitive-coaching": "linear-gradient(135deg, #f9efda 0%, #f5e6c8 50%, #f0d9b5 100%)",
+  "certified-courses": "linear-gradient(135deg, #e4f0f6 0%, #c8e4f0 100%)",
+  "talent-hunt": "linear-gradient(135deg, #d8f878 0%, #e8f8a8 50%, #f4fde8 100%)",
+  "foreign-languages": "linear-gradient(135deg, #f1e9fa 0%, #e6dbf1 50%, #dad2e8 100%)",
+};
+
+const moduleDescriptions: Record<LearningModule, string> = {
+  "english-language": "Master English communication with structured lessons in grammar, vocabulary, and spoken practice.",
+  schooling: "Comprehensive academic programs aligned with school curricula for grades 6–12.",
+  "college-programs": "University-level programs with internships, exams, and career-focused curriculum.",
+  "competitive-coaching": "Expert-led coaching for competitive exams with mock tests and personalized guidance.",
+  "certified-courses": "Industry-recognized certifications with assessments and verifiable credentials.",
+  "talent-hunt": "Scholarship exams and talent discovery programs for school students.",
+  "foreign-languages": "Learn new languages with interactive lessons, speaking practice, and cultural context.",
+};
+
+const stats = [
+  { value: "50+", label: "Courses Available" },
+  { value: "10K+", label: "Active Learners" },
+  { value: "95%", label: "Completion Rate" },
+  { value: "4.8★", label: "Avg. Rating" },
+];
+
+const featuredCourses = [
+  {
+    id: "featured-1",
+    badge: "Most Popular",
+    title: "Complete English Mastery",
+    description: "From basics to fluency — grammar, vocabulary, speaking, and writing in one comprehensive program.",
+    meta: [{ label: "Lessons", value: "48" }, { label: "Duration", value: "6 months" }, { label: "Level", value: "All levels" }],
+    price: 150000,
+    module: "english-language" as LearningModule,
+  },
+  {
+    id: "featured-2",
+    badge: "New Release",
+    title: "Full Stack Development Certification",
+    description: "Build production-ready applications with React, Node.js, databases, and cloud deployment.",
+    meta: [{ label: "Lessons", value: "60" }, { label: "Duration", value: "8 months" }, { label: "Level", value: "Intermediate" }],
+    price: 450000,
+    module: "certified-courses" as LearningModule,
+  },
+  {
+    id: "featured-3",
+    badge: "Scholarship Eligible",
+    title: "JEE Advanced Intensive Coaching",
+    description: "Rigorous preparation with expert faculty, daily practice, and full-length mock tests.",
+    meta: [{ label: "Lessons", value: "120" }, { label: "Duration", value: "12 months" }, { label: "Level", value: "Advanced" }],
+    price: 800000,
+    module: "competitive-coaching" as LearningModule,
+  },
+];
+
+function ModuleCard({ module }: { module: LearningModule }) {
+  const config = moduleColors[module];
+  const gradient = moduleGradients[module];
+  const description = moduleDescriptions[module];
+  const label = learningModuleLabels[module];
+
+  return (
+    <Link
+      href={`/learning/${module}`}
+      className={styles.moduleCard}
+      aria-label={`View ${label} courses`}
+    >
+      <div className={styles.moduleMedia} style={{ background: gradient }}>
+        <div className={styles.moduleOverlay} />
+        <span className={styles.moduleTag} data-type={config.tagType || ""}>
+          {label}
+        </span>
+      </div>
+      <div className={styles.moduleContent}>
+        <div className={styles.moduleMeta}>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+            {label}
+          </span>
+        </div>
+        <h3 className={styles.moduleTitle}>{label}</h3>
+        <p className={styles.moduleDescription}>{description}</p>
+        <div className={styles.moduleFooter}>
+          <span className={styles.modulePrice}>
+            Explore courses
+          </span>
+          <span className={styles.moduleArrow} aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function FeaturedCard({ course }: { course: typeof featuredCourses[0] }) {
+  return (
+    <article className={styles.featuredCard}>
+      <span className={styles.featuredBadge}>{course.badge}</span>
+      <h3 className={styles.featuredTitle}>{course.title}</h3>
+      <p className={styles.featuredDescription}>{course.description}</p>
+      <div className={styles.featuredMeta}>
+        {course.meta.map((item) => (
+          <span key={item.label} className={styles.featuredMetaItem}>
+            <strong>{item.value}</strong> {item.label}
+          </span>
+        ))}
+      </div>
+      <Link
+        href={`/learning/${course.module}/${course.id}`}
+        className={styles.featuredAction}
+      >
+        View details
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="12 5 19 12 12 19" />
+        </svg>
+      </Link>
+    </article>
+  );
+}
+
+export function LearningNav() {
+  return (
+    <>
+      <Link className={linkClass} href="/learning">Course catalog</Link>
+      <Link className={linkClass} href="/learning/my">My learning</Link>
+      <Link className={linkClass} href="/dashboard">Dashboard</Link>
+    </>
+  );
+}
+
+export function CourseCatalogModern() {
+  return (
+    <div className={styles.learning}>
+      <a className={styles.skipLink} href="#main-content">Skip to content</a>
+
+      <main id="main-content" tabIndex={-1}>
+        <section className={styles.hero} aria-labelledby="hero-title">
+          <div className={`${styles.shell} ${styles.heroInner}`}>
+            <div className={styles.heroCopy}>
+              <p className={styles.eyebrow}>Explore & Learn</p>
+              <h1 id="hero-title">Discover courses<br /><span>that shape your future.</span></h1>
+              <p className={styles.intro}>
+                From academic programs to professional certifications — find the right path for your goals with expert-led lessons, hands-on practice, and verifiable credentials.
+              </p>
+              <div className={styles.heroActions}>
+                <Link href="/learning#modules" className={styles.primaryButton}>
+                  Browse all subjects
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+                <Link href="/career-counselling" className={styles.secondaryButton}>
+                  Need guidance?
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            <div className={styles.heroVisual}>
+              <div className={styles.heroIllustration}>
+                <NextImage
+                  src="/images/campus-library.webp"
+                  alt="Students learning collaboratively in a modern classroom"
+                  fill
+                  sizes="(max-width: 760px) 100vw, 50vw"
+                  priority
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className={`${styles.shell} ${styles.statsBar}`} role="list" aria-label="Platform statistics">
+          {stats.map((stat) => (
+            <div key={stat.label} className={styles.statItem} role="listitem">
+              <div className={styles.statValue}>{stat.value}</div>
+              <div className={styles.statLabel}>{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <section className={`${styles.shell} ${styles.modules}`} id="modules" aria-labelledby="modules-title">
+          <div className={styles.sectionHeader}>
+            <p className={styles.eyebrow}>Subject Areas</p>
+            <h2 id="modules-title">Choose your <span>learning path</span></h2>
+            <p>Each subject area offers structured courses, assessments, and certificates tailored to your goals.</p>
+          </div>
+
+          <div className={styles.moduleGrid} role="list">
+            {(Object.keys(learningModuleLabels) as LearningModule[]).map((mod) => (
+              <ModuleCard key={mod} module={mod} />
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.featured} aria-labelledby="featured-title">
+          <div className={styles.shell}>
+            <div className={styles.sectionHeader}>
+              <p className={styles.eyebrow}>Featured Courses</p>
+              <h2 id="featured-title">Top picks <span>this season</span></h2>
+              <p>Hand-picked programs with high enrollment, excellent outcomes, and strong career relevance.</p>
+            </div>
+            <div className={styles.featuredGrid} role="list">
+              {featuredCourses.map((course) => (
+                <FeaturedCard key={course.id} course={course} />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.cta} aria-labelledby="cta-title">
+          <div className={styles.shell}>
+            <div className={styles.ctaInner}>
+              <p className={styles.eyebrow}>Ready to Start?</p>
+              <h2 id="cta-title">Your next chapter <span>begins here.</span></h2>
+              <p>Join thousands of learners building skills, earning certifications, and advancing their careers.</p>
+              <div className={styles.ctaActions}>
+                <Link href="/learning#modules" className={styles.primaryButton}>
+                  Explore All Courses
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+                <Link href="/register" className={styles.secondaryButton} style={{ background: "var(--forest)", borderColor: "var(--forest)" }}>
+                  Create Free Account
+                  <span className={styles.arrow} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export function CourseDetailsModern({ module, id }: { module: LearningModule; id: string }) {
+  const [course, setCourse] = useState<CourseSummary>();
+  const [enrollment, setEnrollment] = useState<import("@tig/contracts").Enrollment>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [signIn, setSignIn] = useState(false);
+  const [alreadyEnrolled, setAlreadyEnrolled] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    publicGet<CourseSummary>(`/${module}/${id}`)
+      .then((data) => { if (current) setCourse(data); })
+      .catch((cause: unknown) => { if (current) setError(errorMessage(cause)); });
+    return () => { current = false; };
+  }, [id, module]);
+
+  const minimumCoursePaymentPaise = 100;
+
+  async function enroll(entry?: import("@tig/contracts").TalentEntry) {
+    setBusy(true);
+    setError("");
+    try {
+      setEnrollment(await accountMutation<import("@tig/contracts").Enrollment>(`/${module}/requests`, { courseId: id, ...entry }));
+    } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.status === 401) setSignIn(true);
+      else if (cause instanceof ApiRequestError && cause.code === "ENROLLMENT_EXISTS") setAlreadyEnrolled(true);
+      else setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hasPayablePrice = (course?.pricePaise ?? 0) >= minimumCoursePaymentPaise;
+  const hunt = course?.talentHunt;
+  const tier = hunt && talentHuntTiers[hunt.tier];
+
+  return (
+    <div className={styles.learning}>
+      <a className={styles.skipLink} href="#main-content">Skip to content</a>
+      <main id="main-content" tabIndex={-1}>
+        {error && <Notice message={error} error />}
+        {!course && !error && <p role="status" className={styles.moduleCard}>Loading course…</p>}
+        {course && (
+          <section className={`${styles.moduleCard} space-y-4`} style={{ maxWidth: "800px", margin: "0 auto" }}>
+          <p className="text-sm text-slate-600">
+            {course.languageOption ? languageCourseOptions[course.languageOption].label : learningModuleLabels[module]}
+            {course.coachingCategory && ` · ${coachingCategoryLabels[course.coachingCategory]}`}
+            {tier ? ` · ${tier.label} level` : ` · ${course.lessonCount} lessons`}
+          </p>
+          <p className="max-w-prose whitespace-pre-wrap break-words">{course.description}</p>
+          <p className="font-semibold">{coursePrice(course.pricePaise)}</p>
+          {module === "certified-courses" && <p>Complete every lesson and pass all required assessments to earn a verifiable certificate.</p>}
+          {course.languageOption && <p>Grammar, vocabulary, spoken practice, and required quizzes or assessments.</p>}
+          {course.coachingCategory && <p>Study the course lessons and practise with timed mock tests.</p>}
+          {course.program && (
+            <>
+              <ProgramCalendar program={course.program} />
+              <p>Subjects: {course.program.subjects.join(", ")}</p>
+              {course.program.previousSessionTitle && <p>A passing result in {course.program.previousSessionTitle} is required to enroll.</p>}
+            </>
+          )}
+          {hunt && (
+            <dl className="space-y-2 text-sm">
+              <div><dt className="font-semibold">Eligible grades</dt><dd>{hunt.minimumGrade} to {hunt.maximumGrade}</dd></div>
+              {hunt.location && <div><dt className="font-semibold">Eligible {tier && tier.locationLabel?.toLowerCase()}</dt><dd>{hunt.location}</dd></div>}
+              <div><dt className="font-semibold">Registration closes and exam opens</dt><dd>{contestTime(hunt.opensAt)}</dd></div>
+              <div><dt className="font-semibold">Exam closes</dt><dd>{contestTime(hunt.closesAt)}</dd></div>
+            </dl>
+          )}
+          {signIn ? (
+            <Link className={buttonClass} href="/login">Sign in to enroll</Link>
+          ) : enrollment?.canOpenLessons ? (
+            <Link className={buttonClass} href={`/learning/my/${enrollment.id}`}>Open lessons</Link>
+          ) : alreadyEnrolled ? (
+            <Link className={buttonClass} href="/learning/my">View your enrollment</Link>
+          ) : enrollment ? (
+            hasPayablePrice
+              ? <CoursePaymentLink enrollment={enrollment} />
+              : <Link className={buttonClass} href="/learning/my">View enrollment request</Link>
+          ) : hunt ? (
+            <form className="max-w-sm space-y-3" onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              void enroll({ grade: Number(form.get("grade")), location: tier && tier.locationLabel ? String(form.get("location")) : undefined });
+            }}>
+              <label className="block text-sm font-medium">Your current grade
+                <input className={fieldClass} name="grade" type="number" min={1} max={12} required />
+              </label>
+              {tier && tier.locationLabel && <label className="block text-sm font-medium">Your {tier.locationLabel.toLowerCase()}
+                <input className={fieldClass} name="location" maxLength={100} required />
+              </label>}
+              <button className={buttonClass} disabled={busy}>Check eligibility and register</button>
+            </form>
+          ) : (
+            <button className={buttonClass} type="button" disabled={busy} onClick={() => void enroll()}>
+              {course.pricePaise === 0 ? "Enroll for free" : hasPayablePrice ? "Enroll in course" : "Request enrollment"}
+            </button>
+          )}
+          {enrollment?.status === "requested" && !hasPayablePrice && <p role="status">Your request was saved. Pricing is awaiting confirmation.</p>}
+        </section>
+      )}
+    </main>
+    </div>
+  );
+}

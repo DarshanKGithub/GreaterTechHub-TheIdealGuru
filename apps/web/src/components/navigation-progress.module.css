@@ -1,0 +1,31 @@
+.bar {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  transform-origin: left;
+  background: linear-gradient(90deg, #487530, #81ac3b 65%, #bde954);
+  box-shadow: 0 1px 6px #38602265;
+  pointer-events: none;
+}
+
+.bar[data-phase="loading"] { transform: scaleX(.78); }
+.bar[data-phase="complete"] { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar[data-phase="loading"] { animation: progress 2200ms var(--motion-ease) both; }
+  .bar[data-phase="complete"] { animation: finish 220ms ease-out both; }
+}
+
+@keyframes progress {
+  0% { transform: scaleX(.12); }
+  40% { transform: scaleX(.62); }
+  100% { transform: scaleX(.86); }
+}
+
+@keyframes finish {
+  0%, 35% { opacity: 1; }
+  100% { opacity: 0; }
+}

@@ -1,0 +1,19 @@
+:global(html):has(.layout) { scroll-padding-top: 81px; }
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.layout > header,
+.layout > footer { flex-shrink: 0; }
+.layout > footer { margin-top: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.layout) { scroll-behavior: smooth; }
+}
+
+@media (max-width: 760px) {
+  :global(html):has(.layout) { scroll-padding-top: 67px; }
+}

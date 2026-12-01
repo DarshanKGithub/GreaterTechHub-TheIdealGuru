@@ -1,0 +1,115 @@
+.footer {
+  border-top: 1px solid #dbe4db;
+  color: #17221f;
+  background: #fff;
+}
+
+.shell {
+  width: min(100% - clamp(32px, 6vw, 88px), 1220px);
+  margin-inline: auto;
+}
+
+.footerGrid {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) 2.65fr;
+  gap: clamp(24px, 4vw, 64px);
+  padding-block: clamp(28px, 5vw, 60px);
+}
+
+.footerBrand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.footerLink {
+  composes: site-action from global;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  border: 1px solid #dbe4db;
+  border-radius: 9px;
+  color: #102c26;
+  background: #f7f9f3;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.footerLink:is(:hover, :focus-visible) { background: #e8f3da; }
+
+.diagonalArrow {
+  position: relative;
+  width: 13px;
+  height: 13px;
+}
+
+.diagonalArrow::before,
+.diagonalArrow::after {
+  position: absolute;
+  content: "";
+}
+
+.diagonalArrow::before {
+  top: 6px;
+  left: 1px;
+  width: 11px;
+  transform: rotate(-45deg);
+  border-top: 1px solid currentColor;
+}
+
+.diagonalArrow::after {
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+}
+
+.footerNavigation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  padding-inline-start: clamp(24px, 4vw, 60px);
+  border-inline-start: 1px solid #dbe4db;
+}
+
+.footerGroup h2 { margin-bottom: 6px; color: #102c26; font-size: 15px; font-weight: 750; }
+
+.footerGroup a {
+  display: flex;
+  width: fit-content;
+  min-height: 42px;
+  align-items: center;
+  padding-block: 5px;
+  color: #52605b;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.footerGroup a:is(:hover, :focus-visible) { color: #102c26; text-decoration: underline; text-underline-offset: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .footerGroup a { transition: color 180ms ease; }
+  .diagonalArrow { transition: translate 220ms var(--motion-ease); }
+  .footerLink:focus-visible .diagonalArrow { translate: 2px -2px; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .footerLink:hover .diagonalArrow { translate: 2px -2px; }
+  }
+}
+
+@media (max-width: 760px) {
+  .footerGrid { grid-template-columns: 1fr; gap: 22px; }
+  .footerBrand { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .footerNavigation { padding: 19px 0 0; border-top: 1px solid #dbe4db; border-inline-start: 0; }
+  .footerGroup a { min-height: 44px; }
+}
+
+@media (max-width: 480px) {
+  .footerNavigation { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+  .footerGroup:first-child { grid-column: 1 / -1; }
+}

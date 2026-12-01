@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-brand-50: #f5f8f2;
+  --color-brand-100: #e9f3df;
+  --color-brand-200: #dbe4db;
+  --color-brand-300: #aab8ac;
+  --color-brand-600: #577e29;
+  --color-brand-700: #24573c;
+  --color-brand-800: #21463c;
+  --color-brand-900: #102c26;
+}
+
+:root {
+  --motion-ease: cubic-bezier(.2, .65, .3, 1);
+  --motion-enter: site-enter 650ms var(--motion-ease) both;
+  --motion-photo: site-photo 650ms var(--motion-ease) both;
+}
+
+@keyframes site-enter {
+  from { transform: translateY(14px); }
+  to { transform: none; }
+}
+
+@keyframes site-photo {
+  from { opacity: .7; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 240ms;
+    animation-timing-function: var(--motion-ease);
+  }
+
+  ::view-transition { pointer-events: none; }
+}
+
+@layer base {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #577e29;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .site-field:not(:disabled):hover { border-color: var(--color-brand-600); }
+  .site-card:is(li, article):has(a[href], button:enabled):focus-within { border-color: var(--color-brand-300); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-action {
+      transition: background-color 180ms ease, border-color 180ms ease,
+        box-shadow 220ms var(--motion-ease);
+    }
+
+    .site-field { transition: border-color 180ms ease; }
+    .site-link { transition: color 180ms ease, text-decoration-color 180ms ease; }
+
+    .site-card:is(li, article):has(a[href], button:enabled) {
+      transition: border-color 180ms ease, box-shadow 240ms var(--motion-ease);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .site-action:not(:disabled, [aria-disabled="true"]):hover {
+        box-shadow: 0 7px 16px #13251f28;
+      }
+
+      .site-action:not(:disabled, [aria-disabled="true"]):active {
+        box-shadow: none;
+      }
+
+      .site-card:is(li, article):has(a[href], button:enabled):hover {
+        border-color: var(--color-brand-300);
+        box-shadow: 0 12px 24px #17221f14;
+      }
+    }
+  }
+}

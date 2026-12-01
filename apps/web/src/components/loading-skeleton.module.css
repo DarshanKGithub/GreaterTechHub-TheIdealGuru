@@ -1,0 +1,22 @@
+.shape {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #e5eddf;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shape::after {
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, #f8fcf5cc, transparent);
+    animation: sweep 1700ms ease-in-out 140ms infinite;
+    content: "";
+  }
+}
+
+@keyframes sweep {
+  0% { transform: translateX(-100%); }
+  75%, 100% { transform: translateX(100%); }
+}

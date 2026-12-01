@@ -1,0 +1,29 @@
+{
+  "name": "the-ideal-guru",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": "^24.7.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @tig/web",
+    "dev:api": "npm run dev -w @tig/api",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run build -w @tig/contracts && npm run typecheck --workspaces",
+    "test": "npm run build -w @tig/contracts && npm run test --workspaces --if-present",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/phase-one.test.mjs tests/e2e/learning.test.mjs tests/e2e/assessments.test.mjs tests/e2e/talent-hunt.test.mjs tests/e2e/academic-programs.test.mjs tests/e2e/language-courses.test.mjs tests/e2e/coaching.test.mjs tests/e2e/certified-courses.test.mjs tests/e2e/career-counselling.test.mjs tests/e2e/internships.test.mjs tests/e2e/job-applications.test.mjs tests/e2e/job-information.test.mjs tests/e2e/study-abroad.test.mjs tests/e2e/education-visa.test.mjs tests/e2e/study-in-india.test.mjs tests/e2e/teaching.test.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "eslint": "9.39.5",
+    "playwright": "1.65.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "7.3.8"
+  }
+}
