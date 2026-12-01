@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # The Ideal Guru
 
 Education, career and multi-service marketplace. The repository implements the core membership journey. Of the 24 modules in the supplied Word plan, 14 are implemented and ten are planned. [Plan.md](./Plan.md) records the comparison, pricing, and outstanding product decisions.
@@ -427,3 +428,6 @@ Feature branches, small pull requests, review, automated checks, updated API con
 ## Ownership and status
 
 Open product requirements are in [Plan.md](./Plan.md). Confirm repository ownership, commercial terms, and licensing with the client.
+=======
+# GreaterTechHub-TheIdealGuru
+>>>>>>> 26b3b855f1960bd1283713df8f96928bbd8a1185
