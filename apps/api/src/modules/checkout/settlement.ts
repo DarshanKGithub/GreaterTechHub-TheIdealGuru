@@ -7,6 +7,7 @@ import { settleInternship } from "../internships/applications.js";
 import { revokeRefundedJobResumes } from "../job-applications/applications.js";
 import { settleStudyAbroad } from "../study-abroad/cases.js";
 import { settleVisaCase } from "../education-visa/cases.js";
+import { notify } from "../notifications/service.js";
 import type { OrderRecord, PayableOrder } from "./models.js";
 import { gatewayMismatch, orderMatches, paymentMatches, requireMode } from "./orders.js";
 import { validGatewaySignature, type CheckoutOptions, type GatewayPayment } from "./razorpay.js";
@@ -88,6 +89,9 @@ export async function applyCapture(order: PayableOrder, payment: GatewayPayment,
   let membershipEndsAt: Date | null = null;
   if (order.kind === "membership") {
     membershipEndsAt = await settleMembership(order, refunded, now, sql);
+    if (!refunded && !order.receipt) {
+      await notify(sql, order.userId, "membership", order.mode === "test" ? "Test membership activated" : "Membership activated");
+    }
   } else if (order.kind === "booking" || order.kind === "internship" || order.kind === "study_abroad" || order.kind === "education_visa") {
     const outcome = order.kind === "booking" ? await settleBooking(sql, order.bookingId, refunded)
       : order.kind === "internship" ? await settleInternship(sql, order.internshipApplicationId, refunded)

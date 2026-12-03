@@ -5,6 +5,7 @@ import { newId } from "../../apps/api/dist/db/database.js";
 import { hashPassword } from "../../apps/api/dist/modules/auth/credentials.js";
 import { checkAccessibility } from "./accessibility.mjs";
 import { setup } from "./phase-one-fixture.mjs";
+import { checkWorkspaceNavigation } from "./workspace-navigation.mjs";
 
 const password = "Synthetic class dashboard test password";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -41,7 +42,7 @@ test("Class assignments govern teacher edits and private student records", { tim
     async function login(page, email, authenticator) {
       await page.goto(`${origin}/login`);
       await page.getByLabel("Email address").fill(email);
-      await page.getByLabel("Password").fill(password);
+      await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Sign in").click();
       if (authenticator) {
         await page.getByLabel("Authenticator code").fill(authenticator.generate());
@@ -83,7 +84,38 @@ test("Class assignments govern teacher edits and private student records", { tim
     await login(teacher, firstTeacher.email);
     await heading(teacher, "Teacher dashboard").waitFor();
     await teacher.waitForURL("**/teacher");
+    const accountMenu = teacher.getByRole("navigation", { name: "Teacher account" });
+    const profile = accountMenu.locator("summary");
+    await profile.getByText(firstTeacher.name, { exact: true }).waitFor();
+    await profile.getByText("AT", { exact: true }).waitFor();
+    await profile.click();
+    await link(accountMenu, "Settings").click();
+    await heading(teacher, "My account").waitFor();
+    await link(teacher, "Teacher dashboard").click();
+    await teacher.waitForURL("**/teacher");
+    const teacherMenu = button(teacher, "Teacher menu");
+    const teacherNav = teacher.getByRole("navigation", { name: "Teacher navigation" });
+    await teacherMenu.click();
+    await link(teacherNav, "My Classes").click();
+    await heading(teacher, "My Classes").waitFor();
+    await teacher.getByRole("dialog", { name: "Teacher menu" }).waitFor({ state: "hidden" });
     await link(teacher, "Mathematics A").click();
+    await heading(teacher, "Mathematics A").waitFor();
+    const tools = teacher.getByRole("navigation", { name: "Class tools" });
+    for (const [title, id] of [["Students", "students"], ["Attendance", "attendance"], ["Lessons", "lessons"],
+      ["Assessments", "assessments"], ["Marks", "marks"]]) {
+      assert.equal(await link(tools, title).getAttribute("href"), `/teacher/classes/${firstId}/${id}`);
+    }
+    assert.equal(await teacher.getByRole("region", { name: "Attendance" }).count(), 0);
+    await link(tools, "Students").click();
+    await teacher.waitForURL(`**/teacher/classes/${firstId}/students`);
+    await teacher.getByRole("region", { name: "Students" }).getByText(learner.name, { exact: true }).waitFor();
+    assert.equal(await link(tools, "Students").getAttribute("aria-current"), "page");
+    await teacherMenu.click();
+    assert.equal(await link(teacherNav, "My Classes").getAttribute("aria-current"), "location");
+    await teacher.keyboard.press("Escape");
+    await link(tools, "Class overview").click();
+    await teacher.waitForURL(`**/teacher/classes/${firstId}`);
     await heading(teacher, "Mathematics A").waitFor();
     const teach = await caller(teacher);
     const classroom = `/teacher/classes/${firstId}`;
@@ -92,11 +124,18 @@ test("Class assignments govern teacher edits and private student records", { tim
     await teach("get", "/admin/classes", 403);
     await teach("get", "/me/classes", 403);
     await teach("get", otherClass, 404);
+    await teacher.goto(`${origin}${otherClass}/lessons`);
+    await teacher.getByRole("alert").getByText("Class not found.", { exact: true }).waitFor();
+    assert.equal(await tools.count(), 0);
+    await teacher.goto(`${origin}${classroom}`);
     await teach("post", `${otherClass}/lessons`, 404, { title: "Unassigned", content: "Unassigned" });
     await teach("post", `${otherClass}/assessments`, 404, { title: "Unassigned", instructions: "Unassigned", maxPoints: 10, dueOn: null });
     await teach("put", `${otherClass}/students/${outsider.id}/attendance`, 404, { day: "2026-01-01", status: "present" });
     await teach("put", `${classroom}/students/${outsider.id}/attendance`, 404, { day: "2026-01-01", status: "present" });
 
+    await link(tools, "Lessons").click();
+    await teacher.waitForURL(`**/teacher/classes/${firstId}/lessons`);
+    await teacher.getByText("New lesson", { exact: true }).click();
     await teacher.getByLabel("Lesson title", { exact: true }).fill("Fractions");
     await teacher.getByLabel("Lesson content", { exact: true }).fill("Compare two fractions with a common denominator.");
     await button(teacher, "Add lesson").click();
@@ -107,17 +146,29 @@ test("Class assignments govern teacher edits and private student records", { tim
     await lessonEdit.getByRole("button", { name: "Save lesson changes" }).click();
     await teacher.getByText("Lesson saved.", { exact: true }).waitFor();
 
+    await link(tools, "Assessments").click();
+    await teacher.waitForURL(`**/teacher/classes/${firstId}/assessments`);
+    await teacher.getByText("New assessment", { exact: true }).click();
     await teacher.getByLabel("Assessment title").fill("Fractions exercise");
     await teacher.getByLabel("Assessment instructions").fill("Show how you compare 2/3 and 3/4.");
     await teacher.getByLabel("Maximum points").fill("10");
     await button(teacher, "Add assessment").click();
     await teacher.getByText("Assessment saved.", { exact: true }).waitFor();
     await teacher.getByText("Fractions exercise · 10 points", { exact: true }).click();
+    const assessmentEdit = teacher.locator("details").filter({ has: button(teacher, "Save assessment changes") });
+    await assessmentEdit.getByLabel("Assessment instructions").fill("Show your work when comparing 2/3 and 3/4.");
+    await button(assessmentEdit, "Save assessment changes").click();
+    await teacher.getByText("Assessment saved.", { exact: true }).waitFor();
+    await link(tools, "Marks").click();
+    await teacher.waitForURL(`**/teacher/classes/${firstId}/marks`);
+    await teacher.getByRole("region", { name: "Marks" }).getByText("Fractions exercise", { exact: true }).click();
     await teacher.getByLabel(`Points for ${learner.name}`).fill("8");
     await button(teacher, `Save mark for ${learner.name}`).click();
     await teacher.getByText("Mark saved.", { exact: true }).waitFor();
 
     const day = new Date().toISOString().slice(0, 10);
+    await link(tools, "Attendance").click();
+    await teacher.waitForURL(`**/teacher/classes/${firstId}/attendance`);
     await teacher.getByRole("combobox", { name: `Attendance for ${learner.name}` }).selectOption("present");
     await button(teacher, `Save attendance for ${learner.name}`).click();
     await teacher.getByText("Attendance saved.", { exact: true }).waitFor();
@@ -125,9 +176,21 @@ test("Class assignments govern teacher edits and private student records", { tim
     const detail = await teach("get", `${classroom}?day=${day}`, 200);
     assert.deepEqual(detail.students.map(({ id }) => id).sort(), [learner.id, peer.id].sort());
     assert.equal(detail.lessons[0].content, "Find a common denominator before comparing fractions.");
+    assert.equal(detail.assessments[0].instructions, "Show your work when comparing 2/3 and 3/4.");
     assert.deepEqual(detail.attendance, [{ day, status: "present", studentId: learner.id }]);
     const assessmentId = detail.assessments[0].id;
     const mark = `${classroom}/assessments/${assessmentId}/marks`;
+    const futureDate = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    await teach("post", `${classroom}/assessments`, 201, { title: "Later worksheet", instructions: "Practice", maxPoints: 10, dueOn: futureDate(5) });
+    await teach("post", `${classroom}/assessments`, 201, { title: "Earlier worksheet", instructions: "Practice", maxPoints: 10, dueOn: futureDate(2) });
+    const overview = await teach("get", "/teacher/overview", 200);
+    assert.deepEqual(overview.pendingMarks.map(({ title, missing }) => ({ title, missing })), [{ title: "Fractions exercise", missing: 1 }]);
+    assert.deepEqual(overview.upcoming.map(({ title }) => title), ["Earlier worksheet", "Later worksheet"]);
+    assert.equal(overview.activity[0].title, "Earlier worksheet");
+    await teacher.goto(`${origin}/teacher`);
+    await teacher.getByRole("region", { name: "Marks to record" }).getByText("1 mark to record", { exact: true }).waitFor();
+    assert.equal(await teacher.getByText("Mathematics B", { exact: true }).count(), 0);
+    await checkWorkspaceNavigation(teacher, "Teacher", "Overview");
     await teach("put", `${mark}/${peer.id}`, 204, { points: 4 });
     await teach("put", `${mark}/${outsider.id}`, 404, { points: 7 });
     await teach("put", `${mark}/${learner.id}`, 400, { points: 11 });
@@ -149,6 +212,7 @@ test("Class assignments govern teacher edits and private student records", { tim
     assert.ok(!Object.hasOwn(own, "students"));
     await learn("get", `/me/classes/${second}`, 404);
     await learn("get", classroom, 403);
+    await learn("get", "/teacher/overview", 403);
 
     await login(replacement, secondTeacher.email);
     await heading(replacement, "Teacher dashboard").waitFor();
@@ -161,6 +225,7 @@ test("Class assignments govern teacher edits and private student records", { tim
     await button(admin, "Assign teacher").click();
     await admin.getByText("Teacher assigned.", { exact: true }).waitFor();
     await teach("get", classroom, 404);
+    assert.ok(!(await teach("get", "/teacher/overview", 200)).classes.some(({ id }) => id === firstId));
     await teach("put", `${mark}/${learner.id}`, 404, { points: 9 });
     assert.equal((await teachReplacement("get", classroom, 200)).assessments[0].marks.length, 2);
 
@@ -172,6 +237,11 @@ test("Class assignments govern teacher edits and private student records", { tim
     assert.deepEqual(updated.students, [{ id: peer.id, name: peer.name }]);
     assert.deepEqual(updated.assessments[0].marks, [{ studentId: peer.id, points: 4 }]);
     assert.deepEqual(updated.attendance, []);
+
+    await profile.click();
+    await button(accountMenu, "Sign out").click();
+    await teacher.waitForURL("**/login");
+    assert.equal((await teacher.request.get(`${api}/teacher/classes`)).status(), 401);
   } finally {
     await browser.close();
   }

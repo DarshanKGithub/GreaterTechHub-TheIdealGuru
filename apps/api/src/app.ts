@@ -18,6 +18,8 @@ import { jobInformationRouter } from "./modules/job-information/router.js";
 import { studyAbroadRouter } from "./modules/study-abroad/router.js";
 import { educationVisaRouter } from "./modules/education-visa/router.js";
 import { teachingRouter } from "./modules/teaching/router.js";
+import { notificationsRouter } from "./modules/notifications/router.js";
+import { supportRouter } from "./modules/support/router.js";
 import type { VisaDocumentStore } from "./modules/education-visa/storage.js";
 
 type DatabaseStatus = Readiness["database"] | "unavailable";
@@ -80,6 +82,8 @@ export function createApp(databaseStatus: () => DatabaseStatus, auth?: AuthOptio
   app.use("/api/v1", resumeRouter(() => databaseStatus() === "connected", auth, checkout?.mode));
   app.use("/api/v1", dashboardsRouter(() => databaseStatus() === "connected", auth, exams, checkout?.mode ?? null));
   app.use("/api/v1", teachingRouter(() => databaseStatus() === "connected", auth));
+  app.use("/api/v1", supportRouter(() => databaseStatus() === "connected", auth));
+  app.use("/api/v1", notificationsRouter(() => databaseStatus() === "connected", auth));
 
   app.use((_request, response) => {
     sendError(response, 404, "NOT_FOUND", "Route not found.");

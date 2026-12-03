@@ -1,20 +1,24 @@
-import type { LoginResult } from "@tig/contracts";
+import type { LoginResult, PrivilegedMfaEnrollment, PrivilegedMfaSetup } from "@tig/contracts";
 import express, { type Request, type Response } from "express";
+import QRCode from "qrcode";
 import { HttpError } from "../../http-error.js";
 import {
-  accountView, authenticate, forgotPassword, mfaRequired, register, resetPassword, verifyEmail,
+  accountView, authenticate, changePassword, forgotPassword, mfaRequired, register, resetPassword, verifyEmail,
   type AuthEmail,
 } from "./accounts.js";
 import { createBrowserAuth } from "./browser-auth.js";
-import { digest, newToken } from "./credentials.js";
-import { beginMfaLogin, beginMfaSetup, challengeLifetime, completeMfaLogin, enableMfa } from "./mfa.js";
+import { authenticatorUri, digest, encryptSecret, newAuthenticator, newToken } from "./credentials.js";
+import {
+  beginMfaLogin, beginMfaSetup, challengeLifetime, completeMfaLogin, completePrivilegedMfaSetup, enableMfa,
+  privilegedMfaSetup, recoverMfaLogin,
+} from "./mfa.js";
 import { db } from "../../db/database.js";
 import type { UserRow } from "./models.js";
 import { limit } from "./rate-limit.js";
 import { findAccount, grantRoles, recentRoleChanges, requireRoles } from "./roles.js";
-import { accessLifetime, createSession, refreshSession, removeSession } from "./sessions.js";
+import { accessLifetime, createSession, listActiveSessions, refreshSession, removeSession, revokeActiveSession } from "./sessions.js";
 import {
-  emailForm, loginForm, mfaSetupForm, profileForm, resetForm, rolesForm, totpCode, validate, verifyForm,
+  changePasswordForm, emailForm, loginForm, mfaSetupForm, profileForm, recoveryCode, resetForm, rolesForm, totpCode, validate, verifyForm,
 } from "./validation.js";
 
 export type AuthOptions = {
@@ -88,14 +92,16 @@ export function authRouter(options?: AuthOptions, isReady: () => boolean = () =>
   router.post("/auth/login", async (request, response) => {
     const { email, password } = validate(loginForm, request.body);
     const user = await authenticate(email, password);
-    if (mfaRequired(user.roles) && !user.mfaSecret) {
+    const enrolling = !user.mfaSecret && user.privilegedMfaEnrollment && user.roles.includes("super_admin");
+    if (mfaRequired(user.roles) && !user.mfaSecret && !enrolling) {
       throw new HttpError(403, "MFA_ENROLLMENT_REQUIRED", "Contact support to restore authenticator access.");
     }
     await discardCredentials(request);
-    if (user.mfaSecret) {
+    if (user.mfaSecret || enrolling) {
       clearCredentials(response);
-      response.cookie(names.mfa, await beginMfaLogin(user), { ...cookieOptions, maxAge: challengeLifetime });
-      success(response, { status: "mfa_required" } satisfies LoginResult);
+      const secret = enrolling ? encryptSecret(newAuthenticator(), options.mfaKey, user._id) : null;
+      response.cookie(names.mfa, await beginMfaLogin(user, secret), { ...cookieOptions, maxAge: challengeLifetime });
+      success(response, { status: enrolling ? "mfa_enrollment_required" : "mfa_required" } satisfies LoginResult);
       return;
     }
     setSession(response, await createSession(user, options.accessKey));
@@ -105,6 +111,26 @@ export function authRouter(options?: AuthOptions, isReady: () => boolean = () =>
   router.post("/auth/mfa/verify", async (request, response) => {
     const { code } = validate(totpCode, request.body);
     const user = await completeMfaLogin(cookies(request)[names.mfa], code, options.mfaKey);
+    setSession(response, await createSession(user, options.accessKey));
+    success(response, { status: "authenticated", account: accountView(user) } satisfies LoginResult);
+  });
+
+  router.post("/auth/mfa/enrollment", async (request, response) => {
+    const { secret, email } = await privilegedMfaSetup(cookies(request)[names.mfa], options.mfaKey);
+    const qrCode = await QRCode.toDataURL(authenticatorUri(secret, email), { width: 232, errorCorrectionLevel: "M" });
+    success(response, { secret, qrCode } satisfies PrivilegedMfaSetup);
+  });
+
+  router.post("/auth/mfa/enrollment/confirm", async (request, response) => {
+    const { code } = validate(totpCode, request.body);
+    const { user, recoveryCodes } = await completePrivilegedMfaSetup(cookies(request)[names.mfa], code, options.mfaKey);
+    setSession(response, await createSession(user, options.accessKey));
+    success(response, { recoveryCodes } satisfies PrivilegedMfaEnrollment);
+  });
+
+  router.post("/auth/mfa/recover", async (request, response) => {
+    const { code } = validate(recoveryCode, request.body);
+    const user = await recoverMfaLogin(cookies(request)[names.mfa], code);
     setSession(response, await createSession(user, options.accessKey));
     success(response, { status: "authenticated", account: accountView(user) } satisfies LoginResult);
   });
@@ -135,6 +161,28 @@ export function authRouter(options?: AuthOptions, isReady: () => boolean = () =>
 
   router.get("/me", async (request, response) => {
     success(response, accountView(await signedInUser(request)));
+  });
+
+  router.post("/me/password", async (request, response) => {
+    const user = await signedInUser(request);
+    await changePassword(user, validate(changePasswordForm, request.body), options.mfaKey);
+    clearCredentials(response);
+    response.status(204).end();
+  });
+
+  router.get("/me/sessions", async (request, response) => {
+    const user = await signedInUser(request);
+    success(response, await listActiveSessions(user, cookies(request)[names.access], accessKey));
+  });
+
+  router.delete("/me/sessions/:id", async (request, response) => {
+    const user = await signedInUser(request);
+    const id = request.params.id;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) {
+      throw new HttpError(400, "INVALID_INPUT", "Invalid session ID.");
+    }
+    await revokeActiveSession(user, id, cookies(request)[names.access], accessKey);
+    response.status(204).end();
   });
 
   router.patch("/me", async (request, response) => {

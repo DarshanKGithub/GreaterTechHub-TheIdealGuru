@@ -1,0 +1,104 @@
+.workspace {
+  --ink: #14342b;
+  --muted: #4b6053;
+  --line: #dbe3d8;
+  --paper: #f7f7ef;
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+  align-items: start;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fcfbf6;
+  border-inline-end: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.brand { padding: 19px 17px 14px; }
+.navigation { padding: 5px 13px 15px; }
+.sidebar .navigation { display: flex; flex: 1; flex-direction: column; }
+.sidebar .group:last-child { margin-top: auto; padding-top: 15px; }
+.group { margin-top: 13px; }
+.group > p {
+  padding: 4px 9px;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 730;
+}
+.sideLink {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: .87rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.sideLink:hover { background: #eff2e8; }
+.sideLink[aria-current] { background: #e5eddc; box-shadow: inset 3px 0 #40704f; color: #18492e; }
+.sideLink:focus-visible, .menuButton:focus-visible, .close:focus-visible { outline: 2px solid #40704f; outline-offset: 2px; }
+.body { min-width: 0; }
+.leading { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.roleLabel { font-size: .9rem; font-weight: 720; }
+.menuButton, .close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fcfbf6;
+  font-size: .88rem;
+  font-weight: 700;
+}
+.menuButton { display: none; }
+.content {
+  width: min(100%, 1390px);
+  margin-inline: auto;
+  padding: clamp(15px, 2.5vw, 35px) clamp(13px, 2.6vw, 38px) 55px;
+}
+.content > main { min-height: auto; padding: 0; }
+.content > main > div:first-child { width: 100%; max-width: none; }
+.drawer { display: none; }
+
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .roleLabel { display: none; }
+  .menuButton { display: inline-flex; }
+  .drawer[open] {
+    display: block;
+    inset: 0 auto 0 0;
+    width: min(300px, calc(100vw - 44px));
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--ink);
+    background: #fcfbf6;
+  }
+  .drawer::backdrop { background: #1227209c; }
+  .drawerHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 12px 13px;
+    border-bottom: 1px solid var(--line);
+  }
+  .drawerHeader > a:first-child { font-size: 1.05rem; }
+  .drawerHeader .close { min-width: 44px; flex-shrink: 0; }
+  .drawer .sideLink { min-height: 44px; }
+}

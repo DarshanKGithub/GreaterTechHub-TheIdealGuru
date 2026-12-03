@@ -26,7 +26,7 @@ test("Job Applications activate paid credits, share consented resume copies, and
     async function login(page, email) {
       await page.goto(`${origin}/login`);
       await page.getByLabel("Email address").fill(email);
-      await page.getByLabel("Password").fill(password);
+      await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Sign in").click();
     }
     async function register(page, email, name) {
@@ -35,7 +35,7 @@ test("Job Applications activate paid credits, share consented resume copies, and
       await button(page, "Send verification link").click();
       await page.goto(await verificationLink(email));
       await page.getByLabel("Name", { exact: true }).fill(name);
-      await page.getByLabel("Password").fill(password);
+      await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Verify and create account").click();
       await page.getByText("Your account is ready. You can sign in now.", { exact: true }).waitFor();
       await login(page, email);

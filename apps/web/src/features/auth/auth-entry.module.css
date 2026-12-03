@@ -113,6 +113,24 @@
   outline-offset: 1px;
 }
 
+.passwordField { position: relative; }
+.passwordField .field { padding-inline-end: 58px; }
+.passwordField input::-ms-reveal { display: none; }
+
+.passwordToggle {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-end: 3px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 7px;
+  color: var(--forest);
+  cursor: pointer;
+}
+
+.passwordToggle:hover { background: #edf4e4; }
+
 .submit {
   composes: site-action from global;
   min-height: 50px;

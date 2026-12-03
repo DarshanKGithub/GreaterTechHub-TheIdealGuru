@@ -24,9 +24,9 @@ export function LearningNav() {
   </>;
 }
 
-export function CourseCatalog() {
+export function CourseCatalog({ initialModule = "" }: { initialModule?: LearningModule | "" }) {
   const [courses, setCourses] = useState<CourseSummary[]>();
-  const [module, setModule] = useState("");
+  const [module, setModule] = useState<string>(initialModule);
   const [option, setOption] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);

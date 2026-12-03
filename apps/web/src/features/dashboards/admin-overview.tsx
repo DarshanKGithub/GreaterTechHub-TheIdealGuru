@@ -109,9 +109,11 @@ export function AdminOverview({ superAdmin = false }: { superAdmin?: boolean }) 
         <Link className={linkClass} href="/dashboard">Member dashboard</Link>
         {access?.canManageRoles && <Link className={linkClass} href="/admin/super-admin">Super Admin dashboard</Link>}
         {superAdmin && authorized && <Link className={linkClass} href="/admin">Administration</Link>}
+        {superAdmin && authorized && <Link className={linkClass} href="/admin/super-admin/reporting">Platform reporting</Link>}
         {access && <Link className={linkClass} href="/admin/users">Users</Link>}
         {access && <Link className={linkClass} href="/admin/courses">Manage courses</Link>}
         {authorized && <Link className={linkClass} href="/admin/classes">Manage classes</Link>}
+        {authorized && <Link className={linkClass} href="/admin/support">Support queue</Link>}
         {access && <Link className={linkClass} href="/admin/career-counselling">Manage Career Counselling</Link>}
         {access && <Link className={linkClass} href="/admin/internships">Manage internships</Link>}
         {access && <Link className={linkClass} href="/admin/job-applications">Manage job applications</Link>}

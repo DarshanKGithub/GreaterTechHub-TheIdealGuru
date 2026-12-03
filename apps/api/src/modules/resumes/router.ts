@@ -8,7 +8,7 @@ import type { AuthOptions } from "../auth/router.js";
 import { validate } from "../auth/validation.js";
 import { hasPaidMembership, requiresMemberOnboarding } from "../dashboards/onboarding.js";
 import { renderResumePdf } from "./pdf.js";
-import { createResume, deleteResume, listResumes, readResume, updateResume } from "./service.js";
+import { createResume, deleteResume, duplicateResume, listResumes, readResume, updateResume } from "./service.js";
 import { exportRevision, newResume, resumeId, resumeUpdate } from "./validation.js";
 
 export function resumeRouter(isReady: () => boolean, auth?: AuthOptions, mode: PaymentMode = "live") {
@@ -46,6 +46,14 @@ export function resumeRouter(isReady: () => boolean, auth?: AuthOptions, mode: P
   router.get("/resumes/:id", async (request, response) => {
     const user = await student(request);
     response.json({ data: await readResume(user._id, validate(resumeId, request.params.id)), meta: {} });
+  });
+
+  router.post("/resumes/:id/duplicate", async (request, response) => {
+    const user = await student(request);
+    const id = validate(resumeId, request.params.id);
+    const { title } = validate(newResume, request.body);
+    await limit("create-resume", user._id, 30, 60_000);
+    response.status(201).json({ data: await duplicateResume(user._id, id, title), meta: {} });
   });
 
   router.patch("/resumes/:id", async (request, response) => {

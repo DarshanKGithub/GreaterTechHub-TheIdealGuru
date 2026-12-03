@@ -48,7 +48,7 @@ New users create and verify an account before signing in. Student-only accounts 
 
 The onboarding check uses existing account records. A qualifying payment is a captured membership purchase in the current Razorpay mode that has not been fully refunded. An expired term still counts as a completed payment. If the account loses its last qualifying payment or saved resume, it returns to the corresponding step. Public catalogs and individual services have their own access and payment rules. Search visibility and deployment at the proposed domain require staging or production verification.
 
-The repository includes home and module catalogs, registration and recovery, member and admin dashboards, exam results, checkout and receipts, resumes, and module-specific workspaces. The broader public information and policy pages, notification center, and partner portal listed in the original technical plan remain follow-up scope.
+The repository includes home and module catalogs, registration and recovery, member and admin dashboards, exam results, checkout and receipts, resumes, and module-specific workspaces. The owner approved the Privacy, Refunds, Cancellations, and Support wording and the service-specific refund and cancellation rules. The public footer links to the approved previews. Additional public information pages, the notification center, and the partner portal remain follow-up scope.
 
 ## 5. Membership rules
 
@@ -508,6 +508,8 @@ States: membership pending → active → expired/cancelled; attempt started →
 
 ## 10. Roadmap
 
+The [implementation checkpoint](IMPLEMENTATION_STATUS.md) records engineering progress against the end-to-end brief. Local implementation can proceed alongside Phase 1 staging acceptance. Release sign-off still follows the gates below.
+
 | Phase | Deliverable | Completion gate |
 |---|---|---|
 | 1 · Web Core, Learning and Career | Complete membership and onboarding, the Super Admin, Teacher, and Student dashboards, seven learning modules, and seven career modules. | The three dashboards pass role and access checks, all 14 modules pass staging acceptance, and the first web release is ready. |
@@ -524,14 +526,28 @@ The repository already has the core web journey and workflows for 14 modules. St
 | Teacher | View assigned classes and students, manage assigned lessons and assessments, and record attendance. Limit access to the teacher’s assigned classes and students. | Implemented at `/teacher`. Staff create classes and assign teachers and students at `/admin/classes`. Teachers post and edit lessons and assessments, enter marks, and record attendance. Students view class materials and their own records at `/classes`. |
 | Student | Continue from onboarding into membership, receipts, resumes, enrolled courses, assessments, results, and progress. Limit records to the signed-in student. | Implemented at `/dashboard`. The learning overview combines accessible courses, assigned classes, recent course assessments, and the student's own class marks. Scheduled course results appear after release. |
 
-1. Local verification passed all 39 workspace tests and all 16 browser journeys across the existing member, admin, and staff workflows. The browser suite used PostgreSQL, simulated Razorpay, and a visa scanner simulator.
-2. Verify the full onboarding journey in staging with a reviewed exam bank and hosted Razorpay Test Mode, including interrupted attempts, failed payments, receipt delivery, resume saving, and dashboard access.
+1. On 3 December 2026, local verification passed the production build, all 39 workspace tests and all 18 browser journeys, including signed-out policy access and mobile accessibility. Both School and College membership journeys cover sign-in, exam submission, captured payment, first resume save, and dashboard access. The College journey also verifies semester pricing and the exam discount. The browser suite used disposable PostgreSQL, simulated Razorpay, and a visa scanner simulator. The production-mode API passed liveness and database readiness, set a Secure CSRF cookie, and loaded both private synthetic exam banks.
+2. Verify both membership tracks in staging with reviewed exam banks and hosted Razorpay Test Mode, including interrupted attempts, failed payments, the receipt in Memberships and orders, resume saving, and dashboard access.
 3. Publish approved offerings for English Language, Schooling, College Programs, Competitive Coaching, Certified Courses, Talent Hunt, and Foreign Languages. Confirm the Talent Hunt prize tie and payout procedure.
 4. Publish approved offerings for Career Counselling, Internships, Job Applications, Job Information, Study Abroad, Education Visa, and Study in India. Confirm who handles bookings, applications, document review, cancellations, and refunds. Verify visa scanning and document restore in staging.
 5. Verify all three dashboards in staging, including teacher assignment boundaries, Super Admin MFA and exam intake controls, and the Student dashboard onboarding and result release gates.
-6. Complete release acceptance and validate deployment, monitoring, approved policy pages, and backup restore in staging. A local backup rehearsal restored migrations 1–21, class attendance, and audited exam intake settings.
+6. Add the operating entity and address, support and privacy contacts, grievance officer details, support hours, data retention and parent or guardian consent practices, and the effective date. Confirm who handles refund and cancellation requests that need review, and disclose any paid program or case milestone values used to calculate refunds before payment. Verify the approved pages in staging alongside deployment, monitoring, and backup restore. The 3 December 2026 local backup rehearsal restored migrations 1–21, class attendance, an audited exam intake change, and a synthetic paid visa case with a byte-for-byte check of the decrypted document.
 
-Release sign-off requires a deployed staging environment with hosted Razorpay Test Mode and visa scanning, plus approved courses, listings, and policies from the project owner.
+Release sign-off requires a deployed staging environment with hosted Razorpay Test Mode and visa scanning, plus approved courses, listings, and policies from the project owner. Use the [staging deployment and sign-off runbook](README.md#phase-1-staging-deployment-and-sign-off) to perform and record acceptance.
+
+#### Phase 1 staging acceptance record
+
+Record the staging web URL, deployed revision, test date, and reviewer with the results below. Link to test evidence or record the relevant staging order, case, or deployment reference. Record owner approval and its date after the staging checks are complete.
+
+| Area | Staging evidence to record | Status |
+|---|---|---|
+| Deployment | HTTPS web origin, API liveness and readiness through the web proxy, test email delivery, and monitoring visibility | Pending |
+| Membership | School and College runs with the reviewed exam banks, interrupted and expired attempts, hosted Razorpay Test Mode checkout, failed payment retry, signed capture and refund events, the in-app receipt, first resume, and dashboard access | Pending |
+| Learning | Approved offerings and completion of the customer and fulfillment journeys for English Language, Schooling, College Programs, Competitive Coaching, Certified Courses, Talent Hunt, and Foreign Languages. Record the Talent Hunt tie and payout procedure. | Pending |
+| Career | Approved listings and completion of the customer and staff journeys for Career Counselling, Internships, Job Applications, Job Information, Study Abroad, Education Visa, and Study in India | Pending |
+| Role boundaries | Super Admin MFA, role controls and exam intake audit, Teacher assignment boundaries, and Student onboarding, record ownership and result release | Pending |
+| Visa and recovery | Deployed scanner accepts a clean synthetic upload and rejects a scanner test file, scanner outage blocks uploads, documents stay private, and an isolated restore recovers a paid case and its encrypted document | Pending |
+| Policies and fulfillment | Published approved policies, verified support and grievance contacts, before-payment disclosures, and staff ownership for requests requiring review | Pending |
 
 ### Phase 2 Web Marketplace and Full Web Release
 

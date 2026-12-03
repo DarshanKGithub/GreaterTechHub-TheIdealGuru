@@ -1,6 +1,6 @@
 "use client";
 
-import { resumeTemplateNames, roleLabels, type MemberDashboard, type MembershipCategory } from "@tig/contracts";
+import { roleLabels, type MemberDashboard, type MembershipCategory } from "@tig/contracts";
 import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,7 +11,8 @@ import { accountGet, ApiRequestError, errorMessage } from "@/lib/auth-api";
 import { categoryLabels, rupees } from "@/features/membership/labels";
 import { formatDate, orderStatus } from "@/features/membership/payment-ui";
 import { MemberDashboardSkeleton } from "./dashboard-skeleton";
-import { StudentLearning } from "./student-learning";
+import { StudentHome } from "./student-home";
+import { StudentResults } from "./student-learning";
 
 const categories = ["school", "college"] as const;
 
@@ -82,7 +83,7 @@ function Track({ dashboard, category }: { dashboard: MemberDashboard; category: 
   );
 }
 
-export function MemberOverview() {
+export function MemberOverview({ section }: { section?: "membership" | "results" }) {
   const router = useRouter();
   const [dashboard, setDashboard] = useState<MemberDashboard>();
   const [error, setError] = useState("");
@@ -102,22 +103,39 @@ export function MemberOverview() {
 
   const roles = dashboard?.account.roles ?? [];
   if (!dashboard && !error) return <AccountShell title="Opening your account"><MemberDashboardSkeleton /></AccountShell>;
+  const errorState = error && <WorkspaceState title="Your dashboard couldn’t load" description={error} onRetry={() => {
+    setError("");
+    setAttempt((value) => value + 1);
+  }} />;
+
+  if (section) {
+    const membership = section === "membership";
+    return (
+      <DashboardShell title={membership ? "Membership and exams" : "Assessment results"} navigation={membership ?
+        <><Link href="/membership/exam">Open membership exam</Link><Link href="/membership/orders">Orders and receipts</Link></> :
+        <><Link href="/learning/my">My learning</Link><Link href="/classes">My classes</Link></>}>
+        {errorState}
+        {dashboard && (dashboard.learning ? membership ? (
+          <section aria-label="Membership progress" className="grid gap-4 sm:grid-cols-2">
+            {categories.map((category) => <Track key={category} dashboard={dashboard} category={category} />)}
+          </section>
+        ) : <StudentResults learning={dashboard.learning} /> : <WorkspaceState title="Available to students"
+          description="Open the member dashboard to find the workspaces available to your account." />)}
+      </DashboardShell>
+    );
+  }
+
+  if (dashboard?.learning) return <StudentHome dashboard={dashboard} learning={dashboard.learning} />;
+
   return (
     <DashboardShell title="Member dashboard" navigation={
       <>
-        {roles.includes("student") && <Link className={linkClass} href="/membership/exam">Membership exam</Link>}
-        {roles.includes("student") && <Link className={linkClass} href="/resumes">Resume builder</Link>}
-        {roles.includes("student") && <Link className={linkClass} href="/learning/my">My learning</Link>}
-        {roles.includes("student") && <Link className={linkClass} href="/classes">My classes</Link>}
         {roles.includes("teacher") && <Link className={linkClass} href="/teacher">Teacher dashboard</Link>}
         <Link className={linkClass} href="/dashboard/settings">Settings</Link>
         <Link className={linkClass} href="/career-counselling/my">My counselling appointments</Link>
         <Link className={linkClass} href="/internships/my">My internships</Link>
         <Link className={linkClass} href="/job-applications/my">My job applications</Link>
         <Link className={linkClass} href="/job-information/saved">Saved job listings</Link>
-        {roles.includes("student") && <Link className={linkClass} href="/study-abroad/my">My study abroad cases</Link>}
-        {roles.includes("student") && <Link className={linkClass} href="/education-visa/my">My visa cases</Link>}
-        {roles.includes("student") && <Link className={linkClass} href="/study-in-india/my">My admission applications</Link>}
         {roles.includes("counsellor") && <Link className={linkClass} href="/staff/study-in-india">Assigned Study in India cases</Link>}
         {roles.includes("counsellor") && <Link className={linkClass} href="/staff/study-abroad">Assigned Study Abroad cases</Link>}
         {(roles.includes("admin") || roles.includes("super_admin")) && <Link className={linkClass} href="/admin">Administration</Link>}
@@ -125,27 +143,13 @@ export function MemberOverview() {
         {roles.includes("finance") && <Link className={linkClass} href="/finance/payment-review">Payment review</Link>}
       </>
     }>
-      {error && (
-        <WorkspaceState title="Your dashboard couldn’t load" description={error} onRetry={() => {
-          setError("");
-          setAttempt((value) => value + 1);
-        }} />
-      )}
+      {errorState}
       {dashboard && (
         <>
           <p className="break-words text-slate-600">
             <span className="font-medium text-slate-900">{dashboard.account.name}</span>
             {" · "}{roles.map((role) => roleLabels[role]).join(", ")}
           </p>
-          {dashboard.exams && (
-            <section className="space-y-3" aria-labelledby="member-journey">
-              <h2 id="member-journey" className="text-xl font-semibold">Membership progress</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {categories.map((category) => <Track key={category} dashboard={dashboard} category={category} />)}
-              </div>
-            </section>
-          )}
-          {dashboard.learning && <StudentLearning learning={dashboard.learning} />}
           <div className="grid gap-4 lg:grid-cols-2">
             <section className={dashboardPanel}>
               <h2 className="text-xl font-semibold">Orders and receipts</h2>
@@ -168,31 +172,6 @@ export function MemberOverview() {
               )}
               <Link className={`${linkClass} mt-3 inline-block text-sm`} href="/membership/orders">Memberships and order history</Link>
             </section>
-            {dashboard.exams && (
-              <section className={dashboardPanel}>
-                <h2 className="text-xl font-semibold">Resumes</h2>
-                {dashboard.resumes.length === 0 ? (
-                  <div className="mt-3">
-                    <WorkspaceState title="No resumes yet" description="Create a private resume in the resume builder." compact />
-                  </div>
-                ) : (
-                  <ul className="mt-2 divide-y divide-slate-100">
-                    {dashboard.resumes.map((resume) => (
-                      <li key={resume.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-3 text-sm">
-                        <div className="min-w-0">
-                          <p className="font-medium break-words">{resume.title}</p>
-                          <p className="text-slate-600">{resumeTemplateNames[resume.template]} · Updated {formatDate(resume.updatedAt)}</p>
-                        </div>
-                        <Link className={linkClass} href={`/resumes/${resume.id}`}>Edit resume</Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Link className={`${linkClass} mt-3 inline-block text-sm`} href="/resumes">
-                  {dashboard.resumes.length ? "All resumes" : "Open resume builder"}
-                </Link>
-              </section>
-            )}
           </div>
         </>
       )}

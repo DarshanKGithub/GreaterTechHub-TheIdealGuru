@@ -60,7 +60,11 @@ export function useClassData<T>(path: string) {
 
   const data = record?.path === path ? record.data : undefined;
   const loadError = error?.path === path ? error.message : undefined;
-  return { data, loadError, notice, busy, run };
+  function retry() {
+    setError(undefined);
+    setRevision((value) => value + 1);
+  }
+  return { data, lastData: record?.data, loadError, notice, busy, run, retry };
 }
 
 export function ClassFeedback({ loading, loadError, notice }: {

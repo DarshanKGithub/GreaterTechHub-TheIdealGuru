@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { PageBack } from "@/components/page-back";
+import { DashboardWorkspace } from "@/features/dashboards/student-workspace";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  return <><PageBack />{children}</>;
+  return <DashboardWorkspace>{children}</DashboardWorkspace>;
 }

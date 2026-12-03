@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccountShell, buttonClass, fieldClass, linkClass, Notice } from "@/components/account-ui";
 import { accountMutation, ApiRequestError, errorMessage, getAccount, mutate } from "@/lib/auth-api";
+import { ActiveSessions } from "./active-sessions";
 
 export function AccountDashboard() {
   const router = useRouter();
@@ -66,9 +67,20 @@ export function AccountDashboard() {
     });
   }
 
+  function updatePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    void run(async () => {
+      await accountMutation("/me/password", fields);
+      router.replace("/login");
+    });
+  }
+
   return (
     <AccountShell title="My account">
-      <Link className={linkClass} href="/dashboard">Member dashboard</Link>
+      {account?.roles.includes("teacher") && <Link className={linkClass} href="/teacher">Teacher dashboard</Link>}
+      {account && (account.roles.length !== 1 || account.roles[0] !== "teacher") &&
+        <Link className={linkClass} href="/dashboard">Member dashboard</Link>}
       {notice && <Notice {...notice} />}
       {!account && !notice && <p role="status">Loading your account…</p>}
       {account && (
@@ -112,7 +124,30 @@ export function AccountDashboard() {
                 </form>
               )}
           </section>
+          <section className="space-y-3 border-t border-slate-200 pt-5" aria-labelledby="change-password">
+            <h2 className="text-lg font-semibold" id="change-password">Change password</h2>
+            <p className="text-sm text-slate-600">Updating your password signs you out of all sessions.</p>
+            <form className="space-y-3" onSubmit={updatePassword}>
+              <label className="block text-sm font-medium">Existing password
+                <input className={fieldClass} type="password" name="currentPassword" maxLength={128}
+                  autoComplete="current-password" required />
+              </label>
+              <label className="block text-sm font-medium">New password
+                <input className={fieldClass} type="password" name="password" minLength={12} maxLength={128}
+                  autoComplete="new-password" required />
+              </label>
+              {account.mfaEnabled && <label className="block text-sm font-medium">Fresh authenticator code
+                <input className={fieldClass} name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+                  autoComplete="one-time-code" required />
+              </label>}
+              <button className={buttonClass} disabled={pending}>Update password</button>
+            </form>
+          </section>
+          <ActiveSessions />
           <div className="flex flex-wrap items-center gap-5 border-t border-slate-200 pt-5 text-sm">
+            <Link className={linkClass} href="/dashboard/notifications">Notifications</Link>
+            <Link className={linkClass} href="/dashboard/support">Help and support</Link>
+            {account.roles.includes("support") && <Link className={linkClass} href="/admin/support">Support queue</Link>}
             {account.roles.includes("student") && <Link className={linkClass} href="/membership/exam">Membership exam</Link>}
             {account.roles.includes("student") && <Link className={linkClass} href="/resumes">Resume builder</Link>}
             <Link className={linkClass} href="/membership/orders">Memberships and orders</Link>

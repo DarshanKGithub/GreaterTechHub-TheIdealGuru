@@ -14,7 +14,7 @@ const heading = (page, name) => page.getByRole("heading", { name, exact: true })
 async function login(page, origin, email) {
   await page.goto(`${origin}/login`);
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await button(page, "Sign in").click();
 }
 
@@ -63,7 +63,7 @@ test("published learning courses support free enrollment and paid checkout on Po
     await button(student, "Send verification link").click();
     await student.goto(await fixture.verificationLink(studentEmail));
     await student.getByLabel("Name", { exact: true }).fill("Learning Student");
-    await student.getByLabel("Password").fill(password);
+    await student.getByLabel("Password", { exact: true }).fill(password);
     await button(student, "Verify and create account").click();
     await student.getByText("Your account is ready. You can sign in now.").waitFor();
     await login(student, origin, studentEmail);

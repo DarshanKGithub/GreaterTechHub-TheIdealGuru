@@ -115,7 +115,17 @@ export type Account = {
 
 export type LoginResult =
   | { status: "authenticated"; account: Account }
+  | { status: "mfa_enrollment_required" }
   | { status: "mfa_required" };
+
+export type PrivilegedMfaSetup = { secret: string; qrCode: string };
+export type PrivilegedMfaEnrollment = { recoveryCodes: string[] };
+export type ActiveSession = {
+  id: string;
+  current: boolean;
+  lastRefreshedAt: string | null;
+  expiresAt: string;
+};
 
 export const membershipCategories = ["school", "college"] as const;
 export type MembershipCategory = (typeof membershipCategories)[number];
@@ -247,3 +257,4 @@ export * from "./job-applications.js";
 export * from "./job-information.js";
 export * from "./study-abroad.js";
 export * from "./education-visa.js";
+export * from "./support.js";

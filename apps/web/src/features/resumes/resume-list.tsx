@@ -10,7 +10,7 @@ import { accountGet, accountMutation, ApiRequestError, errorMessage } from "@/li
 export function ResumeList() {
   const router = useRouter();
   const [resumes, setResumes] = useState<ResumeSummary[]>();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<string>();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -26,16 +26,18 @@ export function ResumeList() {
     return () => { mounted = false; };
   }, [router]);
 
-  async function create() {
-    setPending(true);
+  async function create(copy?: ResumeSummary) {
+    setPending(copy?.id ?? "new");
     setError("");
     try {
-      const resume = await accountMutation<Resume>("/resumes", { title: "Untitled resume" });
+      const title = copy ? `Copy of ${copy.title}`.slice(0, 100).replace(/[\uD800-\uDBFF]$/u, "").trimEnd() : "Untitled resume";
+      const path = copy ? `/resumes/${copy.id}/duplicate` : "/resumes";
+      const resume = await accountMutation<Resume>(path, { title });
       router.push(`/resumes/${resume.id}`);
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.code === "MEMBERSHIP_PAYMENT_REQUIRED") router.replace("/onboarding");
       else setError(errorMessage(cause));
-      setPending(false);
+      setPending(undefined);
     }
   }
 
@@ -43,8 +45,8 @@ export function ResumeList() {
     <AccountShell title="Resume builder">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {resumes && resumes.length > 0 && <Link href="/dashboard" className={linkClass}>Member dashboard</Link>}
-        <button type="button" className={buttonClass} onClick={() => void create()} disabled={pending}>
-          {pending ? "Creating…" : "New resume"}
+        <button type="button" className={buttonClass} onClick={() => void create()} disabled={Boolean(pending)}>
+          {pending === "new" ? "Creating…" : "New resume"}
         </button>
       </div>
       {error && <Notice message={error} error />}
@@ -53,12 +55,18 @@ export function ResumeList() {
       {resumes && (
         <ul className="space-y-3">
           {resumes.map((resume) => (
-            <li className="rounded-xl border border-slate-200 p-4" key={resume.id}>
-              <Link className={`${linkClass} break-words`} href={`/resumes/${resume.id}`}>{resume.title}</Link>
-              <p className="mt-1 text-sm text-slate-600">
-                {resumeTemplateNames[resume.template]} · Updated{" "}
-                <time dateTime={resume.updatedAt}>{new Date(resume.updatedAt).toLocaleDateString()}</time>
-              </p>
+            <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4" key={resume.id}>
+              <div className="min-w-0">
+                <Link className={`${linkClass} break-words`} href={`/resumes/${resume.id}`}>{resume.title}</Link>
+                <p className="mt-1 text-sm text-slate-600">
+                  {resumeTemplateNames[resume.template]} · Updated{" "}
+                  <time dateTime={resume.updatedAt}>{new Date(resume.updatedAt).toLocaleDateString()}</time>
+                </p>
+              </div>
+              <button type="button" className={`${linkClass} min-h-11`} disabled={Boolean(pending)}
+                aria-label={`Duplicate ${resume.title}`} onClick={() => void create(resume)}>
+                {pending === resume.id ? "Copying…" : "Duplicate"}
+              </button>
             </li>
           ))}
         </ul>

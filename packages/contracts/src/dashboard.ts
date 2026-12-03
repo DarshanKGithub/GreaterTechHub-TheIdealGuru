@@ -28,9 +28,12 @@ export type StudentDashboardLearning = {
   enrollments: Enrollment[];
   classes: Omit<ClassSummary, "studentCount">[];
   attempts: { enrollmentId: string; courseTitle: string; attempt: AssessmentAttemptSummary }[];
-  classAssessments: {
-    id: string; classId: string; classTitle: string; title: string; maxPoints: number; dueOn: string | null; points: number | null;
-  }[];
+  classAssessments: StudentClassAssessment[];
+  upcomingClassAssessments: StudentClassAssessment[];
+};
+
+type StudentClassAssessment = {
+  id: string; classId: string; classTitle: string; title: string; maxPoints: number; dueOn: string | null; points: number | null;
 };
 
 export type ExamIntake = { category: MembershipCategory; accepting: boolean };
@@ -54,6 +57,30 @@ export type AdminReport = {
   examCatalog: ExamSummary[];
   membershipPlans: MembershipPlans;
 };
+
+export const reportServices = {
+  membership: "Membership",
+  course: "Learning courses",
+  booking: "Counselling",
+  internship: "Internships",
+  job_package: "Job application packages",
+  study_abroad: "Admissions guidance",
+  education_visa: "Education visa",
+} as const;
+
+export type ReportService = keyof typeof reportServices;
+export type ReportTotals = {
+  placed: number; captured: number; grossPaise: number; refundedPaise: number; netPaise: number;
+};
+export type ReportPeriod = {
+  from: string; to: string; totals: ReportTotals;
+  daily: ({ day: string } & ReportTotals)[];
+  services: ({ service: ReportService } & ReportTotals)[];
+};
+export type OperationsReport = {
+  mode: PaymentMode; generatedAt: string; current: ReportPeriod; previous: ReportPeriod;
+};
+export type OperationsExport = "daily" | "services";
 
 export type AdminAccount = {
   id: string;

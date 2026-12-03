@@ -71,7 +71,7 @@ paths:
                   maxLength: 128
       responses:
         "200":
-          description: Returns data.status authenticated and sets session cookies, or returns mfa_required and sets a challenge cookie.
+          description: Returns authenticated with session cookies, or mfa_required or mfa_enrollment_required with a restricted challenge cookie.
         "401":
           $ref: "#/components/responses/SignInRequired"
         "429":
@@ -88,6 +88,202 @@ paths:
           description: Authenticator code is invalid or already used.
         "401":
           $ref: "#/components/responses/SignInRequired"
+  /auth/mfa/enrollment:
+    post:
+      operationId: getPrivilegedMfaEnrollment
+      responses:
+        "200":
+          description: Returns the manual setup secret and a QR code as a PNG data URL during a first-time Super Admin enrollment challenge.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /auth/mfa/enrollment/confirm:
+    post:
+      operationId: confirmPrivilegedMfaEnrollment
+      requestBody:
+        $ref: "#/components/requestBodies/AuthenticatorCode"
+      responses:
+        "200":
+          description: Enrolls the authenticator, starts a session, and returns eight single-use recovery codes.
+        "400":
+          description: Invalid authenticator code.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /auth/mfa/recover:
+    post:
+      operationId: recoverMfaSignIn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  pattern: '^[a-fA-F0-9]{32}$'
+      responses:
+        "200":
+          description: Consumes a recovery code and starts a session.
+        "400":
+          description: Recovery code is invalid or already used.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /support/tickets:
+    get:
+      operationId: listMySupportTickets
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SupportAfter"
+        - $ref: "#/components/parameters/SupportStatus"
+      responses:
+        "200":
+          description: Returns data.tickets and the optional data.next cursor.
+    post:
+      operationId: openSupportTicket
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject, category, body, requestKey]
+              properties:
+                subject: { type: string, minLength: 4, maxLength: 120 }
+                category: { type: string, enum: [account, learning, payment, service, other] }
+                body: { type: string, minLength: 1, maxLength: 3000 }
+                requestKey: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Returns data.id. Repeating the same account, key and content returns the existing ticket ID.
+        "409":
+          description: The account already used the request key with different content.
+  /support/tickets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SupportId"
+    get:
+      operationId: getMySupportTicket
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SupportBefore"
+      responses:
+        "200":
+          description: Returns the ticket and the newest page of public messages. Use data.before to load earlier messages.
+        "404":
+          description: Ticket is unavailable to this account.
+  /support/tickets/{id}/actions:
+    parameters:
+      - $ref: "#/components/parameters/SupportId"
+    post:
+      operationId: updateMySupportTicket
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        $ref: "#/components/requestBodies/SupportTicketAction"
+      responses:
+        "204":
+          description: Appends a reply to an open ticket or reopens a resolved ticket.
+        "403":
+          description: The action requires support staff.
+        "404":
+          description: Ticket is unavailable to this account.
+  /admin/support/tickets:
+    get:
+      operationId: listSupportQueue
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SupportAfter"
+        - $ref: "#/components/parameters/SupportStatus"
+      responses:
+        "200":
+          description: Returns tickets, the next cursor, and open, resolved, and unassigned counts across the queue.
+        "403":
+          description: Requires support, admin, or Super Admin access.
+  /admin/support/tickets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SupportId"
+    get:
+      operationId: getStaffSupportTicket
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SupportBefore"
+      responses:
+        "200":
+          description: Returns the ticket, staff assignment and public and internal messages.
+        "403":
+          description: Requires support, admin, or Super Admin access.
+  /admin/support/tickets/{id}/actions:
+    parameters:
+      - $ref: "#/components/parameters/SupportId"
+    post:
+      operationId: updateStaffSupportTicket
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        $ref: "#/components/requestBodies/SupportTicketAction"
+      responses:
+        "204":
+          description: Applies the requested action to the ticket.
+        "403":
+          description: Requires support, admin, or Super Admin access.
+        "409":
+          description: The ticket is resolved. Reopen it before sending a public reply.
+        "422":
+          description: Assignment requires an active support staff account.
+  /me/notifications:
+    get:
+      operationId: listMyNotifications
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SupportAfter"
+      responses:
+        "200":
+          description: Returns notifications, the next cursor, and the number of unread items for the signed-in account.
+  /me/notifications/preferences:
+    get:
+      operationId: getNotificationPreferences
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns account-scoped in-app support and membership preferences. Both default to true.
+    put:
+      operationId: setNotificationPreferences
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [support, membership]
+              additionalProperties: false
+              properties:
+                support: { type: boolean }
+                membership: { type: boolean }
+      responses:
+        "200":
+          description: Updates future in-app notifications and returns the saved preferences. Existing notifications remain readable.
+        "403":
+          description: The CSRF check failed.
+  /me/notifications/read-all:
+    post:
+      operationId: markMyNotificationsRead
+      security: [{ AccessCookie: [] }]
+      responses:
+        "204":
+          description: Marks all current notifications as read for the signed-in account.
+  /me/notifications/{id}/read:
+    parameters:
+      - $ref: "#/components/parameters/SupportId"
+    post:
+      operationId: markMyNotificationRead
+      security: [{ AccessCookie: [] }]
+      responses:
+        "204":
+          description: Marks the owned notification as read.
+        "404":
+          description: Notification is unavailable to this account.
   /auth/refresh:
     post:
       operationId: refreshSession
@@ -167,6 +363,60 @@ paths:
           $ref: "#/components/responses/Account"
         "401":
           $ref: "#/components/responses/SignInRequired"
+  /me/password:
+    post:
+      operationId: changePassword
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, password]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 128 }
+                password:
+                  $ref: "#/components/schemas/NewPassword"
+                code:
+                  type: string
+                  description: Fresh authenticator code for an account with MFA enabled.
+                  pattern: '^[0-9]{6}$'
+      responses:
+        "204":
+          description: Updates the password, clears credentials, and invalidates existing sessions.
+        "400":
+          description: Invalid form data or authenticator code.
+        "401":
+          description: Sign-in is required or the current password is invalid.
+        "409":
+          description: Account state changed or the authenticator code was already used.
+  /me/sessions:
+    get:
+      operationId: listActiveSessions
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns current-version active sessions for the caller, including a current-session flag, expiry and optional refresh time.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+  /me/sessions/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: revokeActiveSession
+      security: [{ AccessCookie: [] }]
+      responses:
+        "204":
+          description: Revokes another active session belonging to the caller.
+        "404":
+          description: Session is unavailable to this account.
+        "409":
+          description: Use logout to end the current session.
   /me/mfa/setup:
     post:
       operationId: startAuthenticatorSetup
@@ -284,11 +534,22 @@ paths:
       security: [{ AccessCookie: [] }]
       responses:
         "200":
-          description: Returns the signed-in account, active memberships, recent and relevant orders, exam summaries, and recent resume summaries. Exam and resume summaries require the Student role.
+          description: Returns the signed-in account, active memberships, and relevant orders. Students also receive exam and resume summaries, recent learning activity, and unmarked class assessments ordered by their upcoming due dates.
         "401":
           $ref: "#/components/responses/SignInRequired"
         "403":
           description: Student-only accounts must complete the published exam, confirmed membership payment and first resume save.
+  /teacher/overview:
+    get:
+      operationId: getTeacherOverview
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns assigned classes, missing marks for due or undated assessments, upcoming assessment deadlines, and recent lesson and assessment activity. All records are scoped to the authenticated teacher.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          description: Requires the Teacher role.
   /admin/reports:
     get:
       operationId: getAdminReport
@@ -324,6 +585,41 @@ paths:
           description: Returns the membership report for the requested period and payment mode.
         "401":
           $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/super-admin/operations:
+    get:
+      operationId: getOperationsReport
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/OperationsMode"
+        - $ref: "#/components/parameters/OperationsFrom"
+        - $ref: "#/components/parameters/OperationsTo"
+      responses:
+        "200":
+          description: Returns current and previous period checkout aggregates by UTC day and service, with financial totals in paise. Refunds are attributed to the captured order.
+        "400":
+          description: Invalid dates, payment mode, or reporting range.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/super-admin/operations/export:
+    get:
+      operationId: exportOperationsReport
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/OperationsMode"
+        - $ref: "#/components/parameters/OperationsFrom"
+        - $ref: "#/components/parameters/OperationsTo"
+        - in: query
+          name: view
+          required: true
+          schema: { type: string, enum: [daily, services] }
+      responses:
+        "200":
+          description: Downloads aggregate rows for both periods as a CSV without account or order identifiers.
+          content:
+            text/csv:
+              schema: { type: string }
         "403":
           $ref: "#/components/responses/Forbidden"
   /admin/super-admin/exam-intake:
@@ -780,6 +1076,29 @@ paths:
           description: Deletes the owned resume.
         "404":
           description: Resume not found for this account.
+  /resumes/{id}/duplicate:
+    parameters:
+      - $ref: "#/components/parameters/ResumeId"
+    post:
+      operationId: duplicateResume
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              additionalProperties: false
+              properties:
+                title: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201":
+          description: Creates a private editable copy with the source template and sections and a fresh revision.
+        "403":
+          description: The account lacks resume builder access or the CSRF check failed.
+        "404":
+          description: The source resume is unavailable to this account.
   /resumes/{id}/pdf:
     parameters:
       - $ref: "#/components/parameters/ResumeId"
@@ -862,6 +1181,39 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   parameters:
+    OperationsMode:
+      in: query
+      name: mode
+      schema: { type: string, enum: [test, live] }
+    OperationsFrom:
+      in: query
+      name: from
+      description: First day in UTC. Defaults to 29 days before the end date. Ranges may span up to 90 days.
+      schema: { type: string, format: date }
+    OperationsTo:
+      in: query
+      name: to
+      description: Last day in UTC, inclusive. Defaults to the current UTC day.
+      schema: { type: string, format: date }
+    SupportId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, pattern: '^[0-9a-f]{24}$' }
+    SupportAfter:
+      in: query
+      name: after
+      description: Next-page cursor from the previous response.
+      schema: { type: string, pattern: '^[0-9a-f]{24}$' }
+    SupportStatus:
+      in: query
+      name: status
+      schema: { type: string, enum: [open, resolved] }
+    SupportBefore:
+      in: query
+      name: before
+      description: Earlier-message cursor from the previous response.
+      schema: { type: integer, minimum: 1 }
     ResumeId:
       in: path
       name: id
@@ -895,6 +1247,30 @@ components:
       name: __Host-tig_refresh
       description: The cookie is named tig_refresh for HTTP development origins.
   requestBodies:
+    SupportTicketAction:
+      required: true
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required: [action, body]
+                properties:
+                  action: { type: string, enum: [reply, note] }
+                  body: { type: string, minLength: 1, maxLength: 3000 }
+              - type: object
+                additionalProperties: false
+                required: [action]
+                properties:
+                  action: { type: string, enum: [resolve, reopen] }
+              - type: object
+                additionalProperties: false
+                required: [action, email, priority]
+                properties:
+                  action: { const: assign }
+                  email: { type: [string, "null"], format: email }
+                  priority: { type: string, enum: [normal, high] }
     Email:
       required: true
       content:

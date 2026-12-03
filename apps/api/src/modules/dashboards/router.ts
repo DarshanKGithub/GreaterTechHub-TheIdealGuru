@@ -11,6 +11,7 @@ import { intakeSettings, setExamIntake } from "../membership-exams/intake.js";
 import { adminAccounts, adminReport } from "./admin.js";
 import { memberDashboard } from "./member.js";
 import { memberOnboarding } from "./onboarding.js";
+import { operationsCsv, operationsReport } from "./operations.js";
 
 const reportsQuery = z.object({
   mode: z.enum(["test", "live"]).optional(),
@@ -22,6 +23,12 @@ const accountsQuery = z.object({
   after: z.string().regex(/^[0-9a-f]{24}$/).optional(),
 }).strict();
 const intakeForm = z.strictObject({ accepting: z.boolean() });
+const operationsQuery = z.strictObject({
+  mode: z.enum(["test", "live"]).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+});
+const operationsExportQuery = operationsQuery.extend({ view: z.enum(["daily", "services"]) });
 
 export function dashboardsRouter(
   isReady: () => boolean, auth: AuthOptions | undefined, definitions: ExamDefinition[], checkoutMode: PaymentMode | null,
@@ -29,7 +36,8 @@ export function dashboardsRouter(
   const router = express.Router();
   const superAdminReports = "/admin/super-admin/reports";
   const superAdminIntake = "/admin/super-admin/exam-intake";
-  router.use(["/me/onboarding", "/me/dashboard", "/admin/reports", "/admin/users", superAdminReports, superAdminIntake], (_request, response, next) => {
+  const operations = "/admin/super-admin/operations";
+  router.use(["/me/onboarding", "/me/dashboard", "/admin/reports", "/admin/users", superAdminReports, superAdminIntake, operations], (_request, response, next) => {
     response.setHeader("Cache-Control", "private, no-store");
     if (!auth || !isReady()) throw new HttpError(503, "DASHBOARD_UNAVAILABLE", "The dashboard is temporarily unavailable.");
     next();
@@ -64,6 +72,20 @@ export function dashboardsRouter(
   router.get(superAdminReports, async (request, response) => {
     requireRoles(await signedInUser(request), "super_admin");
     await sendReport(request, response);
+  });
+
+  router.get(operations, async (request, response) => {
+    requireRoles(await signedInUser(request), "super_admin");
+    const { mode, from, to } = validate(operationsQuery, request.query);
+    response.json({ data: await operationsReport(mode ?? checkoutMode ?? "test", from, to), meta: {} });
+  });
+
+  router.get(`${operations}/export`, async (request, response) => {
+    requireRoles(await signedInUser(request), "super_admin");
+    const { mode, from, to, view } = validate(operationsExportQuery, request.query);
+    const report = await operationsReport(mode ?? checkoutMode ?? "test", from, to);
+    response.attachment(`checkout-${view}-${report.mode}-${report.current.from}-${report.current.to}.csv`)
+      .type("text/csv").send(operationsCsv(report, view));
   });
 
   router.get(superAdminIntake, async (request, response) => {

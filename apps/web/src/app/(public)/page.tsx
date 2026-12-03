@@ -1,150 +1,108 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/site-link";
 import { educationPhotography } from "@/components/education-photography";
+import { publicDestinations } from "@/lib/public-destinations";
+import { FeaturedPrograms } from "./featured-programs";
 import styles from "./home.module.css";
 
-const quickLinks = [
-  { label: "Courses", href: "/learning", icon: "book" },
-  { label: "Internships", href: "/internships", icon: "briefcase" },
-  { label: "Find jobs", href: "/job-information", icon: "search" },
-  { label: "Study abroad", href: "/study-abroad", icon: "globe" },
+export const metadata: Metadata = {
+  title: "The Ideal Guru | Learning, careers and student services",
+  description: "Find courses, career counselling, internships, and admissions guidance for your next step in education or work.",
+};
+
+const membershipSteps = [
+  ["Create your account", "Register and verify your email address."],
+  ["Take the eligibility exam", "Complete the exam for your school or college membership track."],
+  ["Review your membership", "See your plan, price, and any performance-based discount before payment."],
+  ["Build your resume", "Save your first resume to finish onboarding and open your student dashboard."],
 ] as const;
 
-const pathways = [
-  {
-    id: "careers",
-    label: "Careers",
-    icon: "briefcase",
-    title: "Careers & internships",
-    description: "Get practical advice, build work experience, and find your next role.",
-    links: [
-      ["Career counselling", "/career-counselling"],
-      ["Internships", "/internships"],
-      ["Job information", "/job-information"],
-      ["Job application packages", "/job-applications"],
-    ],
-  },
-  {
-    id: "admissions",
-    label: "Admissions",
-    icon: "globe",
-    title: "College & admissions",
-    description: "Compare where to study and find support with the application process.",
-    links: [
-      ["Study in India", "/study-in-india"],
-      ["Study abroad", "/study-abroad"],
-      ["Education visa", "/education-visa"],
-    ],
-  },
+const questions = [
+  ["Can I browse before signing up?", "Yes. You can browse public courses, internships, and student services before creating an account."],
+  ["How is my membership discount calculated?", "Any discount is based on your eligibility exam result. You can review your result and final membership price before paying."],
+  ["Where can I get help choosing a course or career?", "Explore career counselling to see published sessions for students and parents."],
 ] as const;
-
-function Arrow({ diagonal = false }: { diagonal?: boolean }) {
-  return <span className={diagonal ? styles.diagonalArrow : styles.arrow} aria-hidden="true" />;
-}
-
-function Icon({ name }: { name: "book" | "briefcase" | "search" | "globe" | "compass" }) {
-  return <span className={styles.icon} data-icon={name} aria-hidden="true"><span /></span>;
-}
 
 export default function HomePage() {
   return (
-    <div className={styles.home}>
-      <main id="main-content" tabIndex={-1}>
-        <section className={styles.hero} aria-labelledby="hero-title">
-          <div className={`${styles.shell} ${styles.heroInner}`}>
-            <div className={styles.heroCopy}>
-              <p className={styles.eyebrow}>Education & career guidance</p>
-              <h1 id="hero-title">Your future<br /><span>starts here.</span></h1>
-              <p className={styles.intro}>
-                Find courses, internships, and guidance for your next step in education or work.
-              </p>
-              <div className={styles.heroActions}>
-                <Link href="#pathways" className={styles.primaryButton}>Explore pathways <Arrow /></Link>
-                <Link href="/register" className={styles.textButton}>Create an account <Arrow diagonal /></Link>
-              </div>
-            </div>
-
-            <div className={styles.heroVisual}>
-              <div className={styles.heroPhoto}>
-                <Image
-                  src={educationPhotography.campus.src}
-                  alt={educationPhotography.campus.alt}
-                  fill
-                  sizes="(max-width: 760px) 92vw, (max-width: 1280px) 42vw, 530px"
-                  className={styles.heroImage}
-                  preload
-                />
-              </div>
-              <Link href="/career-counselling" className={styles.photoLink}>
-                <Icon name="compass" />
-                <span><strong>Career counselling</strong><small>Find a direction that fits you</small></span>
-                <Arrow diagonal />
-              </Link>
-            </div>
+    <main className={styles.home} id="main-content" tabIndex={-1}>
+      <section className={`${styles.shell} ${styles.hero}`} aria-labelledby="home-title">
+        <div className={styles.heroCopy}>
+          <h1 id="home-title">Learn new skills.<br /><em>Plan what’s next.</em></h1>
+          <p>Explore courses, career guidance, and student services for your next step in education or work.</p>
+          <div className={styles.actions}>
+            <Link className={styles.primary} href="#pathways">Explore programs <span aria-hidden="true">↓</span></Link>
+            <Link className={styles.secondary} href="/register">Create an account</Link>
           </div>
-        </section>
+        </div>
+        <div className={styles.heroImage}>
+          <Image src={educationPhotography.readingRoom.src} alt={educationPhotography.readingRoom.alt}
+            fill preload sizes="(max-width: 700px) 94vw, (max-width: 1320px) 48vw, 650px" />
+        </div>
+      </section>
 
-        <nav className={`${styles.shell} ${styles.quickLinks}`} aria-label="Popular destinations">
-          {quickLinks.map(({ label, href, icon }) => (
-            <Link key={href} href={href}><Icon name={icon} /><span>{label}</span><Arrow diagonal /></Link>
+      <section className={`${styles.shell} ${styles.section}`} id="pathways" tabIndex={-1} aria-labelledby="pathways-title">
+        <h2 id="pathways-title">Find your next step</h2>
+        <div className={styles.pathways}>
+          {publicDestinations.map(({ id, title, description, links }) => (
+            <article className={styles.pathway} id={id} key={id}>
+              <h3>{title}</h3>
+              <p>{description}</p>
+              <ul>
+                {links.slice(0, 3).map(([label, href]) => (
+                  <li key={href}><Link href={href}>{label}<span aria-hidden="true">↗</span></Link></li>
+                ))}
+              </ul>
+            </article>
           ))}
-        </nav>
+        </div>
+      </section>
 
-        <section className={`${styles.shell} ${styles.pathways}`} id="pathways" aria-labelledby="pathways-title">
-          <div className={styles.sectionHeading}>
-            <h2 id="pathways-title">Find your next step<span>.</span></h2>
-            <p>Browse courses, explore career options, or get help choosing where to study.</p>
-          </div>
+      <FeaturedPrograms />
 
-          <div className={styles.pathwayGrid}>
-            <section className={styles.learning} id="learning" tabIndex={-1} aria-labelledby="learning-title">
-              <div className={styles.learningPhoto}>
-                <Image
-                  src={educationPhotography.libraryShelves.src}
-                  alt={educationPhotography.libraryShelves.alt}
-                  fill
-                  sizes="(max-width: 760px) 92vw, (max-width: 1000px) 44vw, 570px"
-                  className={styles.learningImage}
-                />
-              </div>
-              <div className={styles.learningContent}>
-                <Icon name="book" />
-                <h3 id="learning-title">Learning & courses</h3>
-                <p>Build skills, prepare for exams, and put what you learn into practice with assessments.</p>
-                <Link href="/learning" className={styles.courseButton}>Course catalog <Arrow diagonal /></Link>
-              </div>
-            </section>
-
-            <div className={styles.pathwayStack}>
-              {pathways.map(({ id, icon, title, description, links }) => (
-                <section className={styles.pathway} id={id} key={id} tabIndex={-1} aria-labelledby={`${id}-title`}>
-                  <div className={styles.pathwayHeading}>
-                    <Icon name={icon} />
-                    <div>
-                      <h3 id={`${id}-title`}>{title}</h3>
-                      <p>{description}</p>
-                    </div>
-                  </div>
-                  <ul className={styles.pathwayLinks}>
-                    {links.map(([label, href]) => (
-                      <li key={href}><Link href={href}>{label} <Arrow diagonal /></Link></li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className={`${styles.shell} ${styles.counselling}`} aria-labelledby="counselling-title">
-          <Icon name="compass" />
+      <section className={styles.membershipBand} id="membership" tabIndex={-1} aria-labelledby="membership-title">
+        <div className={`${styles.shell} ${styles.membership}`}>
           <div>
-            <h2 id="counselling-title">Unsure where to start?</h2>
-            <p>Talk through your interests and options with a career counsellor.</p>
+            <h2 id="membership-title">How student membership works</h2>
+            <p>Start with an eligibility exam. Your result determines whether you receive a discount on membership.</p>
+            <Link href="/register" className={styles.inline}>Start registration <span aria-hidden="true">↗</span></Link>
           </div>
-          <Link href="/career-counselling" className={styles.counsellingButton}>Explore counselling <Arrow /></Link>
-        </section>
-</main>
-    </div>
+          <ol>
+            {membershipSteps.map(([title, description]) => <li key={title}><h3>{title}</h3><p>{description}</p></li>)}
+          </ol>
+        </div>
+      </section>
+
+      <section className={`${styles.shell} ${styles.section} ${styles.talent}`} aria-labelledby="talent-title">
+        <div className={styles.talentPhoto}>
+          <Image src={educationPhotography.workspace.src} alt={educationPhotography.workspace.alt}
+            fill sizes="(max-width: 700px) 94vw, 600px" />
+        </div>
+        <div>
+          <h2 id="talent-title">Talent Hunt</h2>
+          <p>Explore student competitions and review eligibility, entry fees, and exam dates in each published listing.</p>
+          <Link href="/learning?subject=talent-hunt" className={styles.inline}>Browse Talent Hunt <span aria-hidden="true">↗</span></Link>
+        </div>
+      </section>
+
+      <section className={`${styles.shell} ${styles.section} ${styles.faq}`} aria-labelledby="faq-title">
+        <div>
+          <h2 id="faq-title">Frequently asked questions</h2>
+          <Link href="/policies/support" className={styles.inline}>Find support <span aria-hidden="true">↗</span></Link>
+        </div>
+        <div>
+          {questions.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+        </div>
+      </section>
+
+      <section className={`${styles.shell} ${styles.final}`} aria-labelledby="register-title">
+        <div>
+          <h2 id="register-title">Start with a student account</h2>
+          <p>Register to take the eligibility exam and begin membership onboarding.</p>
+        </div>
+        <Link className={styles.primary} href="/register">Create an account <span aria-hidden="true">↗</span></Link>
+      </section>
+    </main>
   );
 }

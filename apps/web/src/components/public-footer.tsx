@@ -1,4 +1,5 @@
 import Link from "@/components/site-link";
+import { policyLinks } from "@/features/policies/policy-drafts";
 import { SiteBrand } from "./site-brand";
 import styles from "./public-footer.module.css";
 
@@ -20,12 +21,16 @@ const footerGroups = [
     ],
   },
   {
-    label: "Admissions",
+    label: "Student Services",
     links: [
       ["Study in India", "/study-in-india"],
       ["Study abroad", "/study-abroad"],
       ["Education visa", "/education-visa"],
     ],
+  },
+  {
+    label: "Policies and support",
+    links: policyLinks.map(({ policy, label }) => [label, `/policies/${policy}`] as const),
   },
 ] as const;
 
@@ -35,12 +40,13 @@ export function PublicFooter() {
       <div className={styles.shell + " " + styles.footerGrid}>
         <div className={styles.footerBrand}>
           <SiteBrand />
+          <p className={styles.credit}>An education and career platform by KriyoTech Labs.</p>
           <Link href="/certificates/verify" className={styles.footerLink}>
             Verify a certificate <span className={styles.diagonalArrow} aria-hidden="true" />
           </Link>
         </div>
 
-        <nav className={styles.footerNavigation} aria-label="Footer service links">
+        <nav className={styles.footerNavigation} aria-label="Footer links">
           {footerGroups.map(({ label, links }) => (
             <div key={label} className={styles.footerGroup}>
               <h2>{label}</h2>

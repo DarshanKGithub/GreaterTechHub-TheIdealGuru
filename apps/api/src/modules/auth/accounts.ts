@@ -1,7 +1,7 @@
 import type { Account, Role } from "@tig/contracts";
 import { HttpError } from "../../http-error.js";
 import { db, newId } from "../../db/database.js";
-import { digest, hashPassword, matchesPassword, newToken } from "./credentials.js";
+import { authenticatorCounter, decryptSecret, digest, hashPassword, matchesPassword, newToken } from "./credentials.js";
 import type { UserRow } from "./models.js";
 import { limit } from "./rate-limit.js";
 
@@ -100,4 +100,24 @@ export async function resetPassword(token: string, password: string) {
     RETURNING _id
   `;
   if (!updated) throw invalidLink();
+}
+
+export async function changePassword(user: UserRecord, input: { currentPassword: string; password: string; code?: string }, key: Buffer) {
+  await limit("change-password", user._id, 8, 15 * 60_000);
+  if (!await matchesPassword(input.currentPassword, user.passwordHash ?? undefined)) throw invalidCredentials();
+  const invalidCode = () => new HttpError(400, "INVALID_CODE", "Enter a fresh code from your authenticator app.");
+  let counter: number | null = null;
+  if (user.mfaSecret) {
+    if (!input.code) throw invalidCode();
+    counter = authenticatorCounter(decryptSecret(user.mfaSecret, key, user._id), input.code);
+    if (counter === null) throw invalidCode();
+  }
+  const hash = await hashPassword(input.password);
+  const result = await db()`UPDATE users SET password_hash = ${hash}, auth_version = auth_version + 1,
+    reset_hash = NULL, reset_expires_at = NULL, pending_mfa_secret = NULL, pending_mfa_expires_at = NULL,
+    mfa_last_counter = COALESCE(${counter}::integer, mfa_last_counter), updated_at = now()
+    WHERE _id = ${user._id} AND status = 'active' AND auth_version = ${user.authVersion}
+      AND (${counter}::integer IS NULL OR mfa_last_counter IS NULL OR mfa_last_counter < ${counter})
+    RETURNING _id`;
+  if (result.count === 0) throw new HttpError(409, "PASSWORD_CHANGE_RETRY", "The account or authenticator code changed. Sign in and try again with a fresh code.");
 }

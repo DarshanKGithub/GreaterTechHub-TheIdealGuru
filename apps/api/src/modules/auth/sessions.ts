@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ActiveSession } from "@tig/contracts";
 import { jwtVerify, SignJWT } from "jose";
 import { HttpError } from "../../http-error.js";
 import { findActiveUser, mfaRequired, type UserRecord } from "./accounts.js";
@@ -99,4 +100,25 @@ export async function removeSession(access: string | undefined, refresh: string 
   if (refresh && refreshId && refreshId !== claim?.id) {
     await db()`DELETE FROM auth_sessions WHERE _id = ${refreshId} AND refresh_hash = ${digest(refresh)}`;
   }
+}
+
+export async function listActiveSessions(user: UserRecord, access: string | undefined, key: Buffer): Promise<ActiveSession[]> {
+  const claim = await identity(access, key);
+  if (!claim || claim.userId !== user._id) throw notAuthenticated();
+  const sessions = await db()<{ id: string; rotatedAt: Date | null; expiresAt: Date }[]>`
+    SELECT _id AS id, rotated_at, expires_at FROM auth_sessions
+    WHERE user_id = ${user._id} AND auth_version = ${user.authVersion} AND expires_at > now()
+    ORDER BY (_id = ${claim.id}) DESC, expires_at DESC, _id DESC`;
+  return sessions.map(({ id, rotatedAt, expiresAt }) => ({
+    id, current: id === claim.id, lastRefreshedAt: rotatedAt?.toISOString() ?? null, expiresAt: expiresAt.toISOString(),
+  }));
+}
+
+export async function revokeActiveSession(user: UserRecord, id: string, access: string | undefined, key: Buffer) {
+  const claim = await identity(access, key);
+  if (!claim || claim.userId !== user._id) throw notAuthenticated();
+  if (claim.id === id) throw new HttpError(409, "CURRENT_SESSION", "Use Sign out to end your current session.");
+  const result = await db()`DELETE FROM auth_sessions
+    WHERE _id = ${id} AND user_id = ${user._id} AND auth_version = ${user.authVersion} AND expires_at > now()`;
+  if (!result.count) throw new HttpError(404, "SESSION_NOT_FOUND", "Session not found.");
 }

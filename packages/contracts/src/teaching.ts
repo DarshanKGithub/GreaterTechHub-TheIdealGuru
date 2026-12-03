@@ -19,3 +19,11 @@ export type StudentClass = {
   assessments: (ClassAssessment & { points: number | null })[];
   attendance: ClassAttendance[];
 };
+
+type TeacherOverviewItem = { id: string; classId: string; classTitle: string; title: string };
+export type TeacherOverview = {
+  classes: ClassSummary[];
+  pendingMarks: (TeacherOverviewItem & { dueOn: string | null; missing: number })[];
+  upcoming: (TeacherOverviewItem & { dueOn: string })[];
+  activity: (TeacherOverviewItem & { kind: "lesson" | "assessment"; createdAt: string })[];
+};

@@ -62,6 +62,10 @@ export function newAuthenticator() {
   return totp(new Secret({ size: 20 })).secret.base32;
 }
 
+export function authenticatorUri(secret: string, email: string) {
+  return new TOTP({ issuer: "The Ideal Guru", label: email, secret: Secret.fromBase32(secret) }).toString();
+}
+
 export function authenticatorCounter(secret: string, code: string) {
   const timestamp = Date.now();
   const authenticator = totp(Secret.fromBase32(secret));

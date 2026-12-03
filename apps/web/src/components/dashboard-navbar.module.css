@@ -1,0 +1,92 @@
+.topBar {
+  --ink: #102c26;
+  --muted: #4f635a;
+  --line: #dbe4db;
+  --tint: #edf4e9;
+}
+
+.topBar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.topBarInner {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.accountMenu { position: relative; }
+
+.accountTrigger {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 3px 9px 3px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.accountTrigger::-webkit-details-marker { display: none; }
+.accountTrigger:is(:hover, :focus-visible), .accountMenu[open] .accountTrigger { border-color: var(--line); background: #f5f8f2; }
+
+.avatar {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e2f0df;
+  color: #24573c;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.accountName { max-width: min(28vw, 180px); overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.chevron { width: 7px; height: 7px; margin-block-end: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+
+.accountOptions {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  min-width: 165px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 10px 28px #1839251a;
+}
+
+.accountOptions > * {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 7px;
+  padding-inline: 11px;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: start;
+}
+
+.accountOptions > :is(:hover, :focus-visible) { background: var(--tint); }
+.accountOptions > button { color: #822e3c; cursor: pointer; }
+.accountOptions > button:disabled { cursor: wait; }
+.accountNotice { max-width: min(calc(100% - 28px), 420px); margin: 0 20px 8px auto; }
+
+.topBarInner {
+  width: calc(100% - clamp(28px, 4vw, 72px));
+  margin-inline: auto;
+}
+
+.accountMenu :focus-visible { outline: 2px solid #40704f; outline-offset: 2px; }

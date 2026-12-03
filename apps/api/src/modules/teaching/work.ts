@@ -18,14 +18,16 @@ function assessmentFields(sql: TransactionSql) {
   return sql`a._id AS id, a.title, a.instructions, a.max_points, a.due_on::text AS due_on`;
 }
 
-export function recentClassAssessments(studentId: string, limit: number): Promise<StudentDashboardLearning["classAssessments"]> {
-  return db()<StudentDashboardLearning["classAssessments"]>`
+export function studentClassAssessments(studentId: string, limit: number, upcoming = false) {
+  const sql = db();
+  return sql<StudentDashboardLearning["classAssessments"]>`
     SELECT a._id AS id, c._id AS class_id, c.title AS class_title, a.title, a.max_points, a.due_on::text AS due_on, m.points
     FROM teaching_roster r JOIN teaching_classes c ON c._id = r.class_id
     JOIN teaching_assessments a ON a.class_id = c._id
     LEFT JOIN teaching_marks m ON m.assessment_id = a._id AND m.student_id = r.student_id
     WHERE r.student_id = ${studentId} AND r.active
-    ORDER BY a.created_at DESC, a._id DESC LIMIT ${limit}
+      ${upcoming ? sql`AND a.due_on >= (now() AT TIME ZONE 'UTC')::date AND m.points IS NULL` : sql``}
+    ORDER BY ${upcoming ? sql`a.due_on, a._id` : sql`a.created_at DESC, a._id DESC`} LIMIT ${limit}
   `;
 }
 

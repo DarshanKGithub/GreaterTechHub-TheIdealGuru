@@ -46,6 +46,14 @@ export async function readResume(userId: string, id: string) {
   return view(await ownedResume(userId, id));
 }
 
+export async function duplicateResume(userId: string, id: string, title: string) {
+  const [copy] = await db()<ResumeRow[]>`INSERT INTO resumes (_id, user_id, title, template, sections)
+    SELECT ${newId()}, user_id, ${title}, template, sections FROM resumes WHERE _id = ${id} AND user_id = ${userId}
+    RETURNING *`;
+  if (!copy) throw missingResume();
+  return view(copy);
+}
+
 export async function updateResume(userId: string, id: string, { revision, ...draft }: ResumeUpdate) {
   const sql = db();
   const [updated] = await sql<ResumeRow[]>`UPDATE resumes SET title = ${draft.title}, template = ${draft.template},

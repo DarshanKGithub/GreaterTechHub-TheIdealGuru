@@ -16,7 +16,7 @@
     "lint": "npm run lint --workspaces",
     "typecheck": "npm run build -w @tig/contracts && npm run typecheck --workspaces",
     "test": "npm run build -w @tig/contracts && npm run test --workspaces --if-present",
-    "test:e2e": "node --test --test-concurrency=1 tests/e2e/phase-one.test.mjs tests/e2e/learning.test.mjs tests/e2e/assessments.test.mjs tests/e2e/talent-hunt.test.mjs tests/e2e/academic-programs.test.mjs tests/e2e/language-courses.test.mjs tests/e2e/coaching.test.mjs tests/e2e/certified-courses.test.mjs tests/e2e/career-counselling.test.mjs tests/e2e/internships.test.mjs tests/e2e/job-applications.test.mjs tests/e2e/job-information.test.mjs tests/e2e/study-abroad.test.mjs tests/e2e/education-visa.test.mjs tests/e2e/study-in-india.test.mjs tests/e2e/teaching.test.mjs"
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/phase-one.test.mjs tests/e2e/learning.test.mjs tests/e2e/assessments.test.mjs tests/e2e/talent-hunt.test.mjs tests/e2e/academic-programs.test.mjs tests/e2e/language-courses.test.mjs tests/e2e/coaching.test.mjs tests/e2e/certified-courses.test.mjs tests/e2e/career-counselling.test.mjs tests/e2e/internships.test.mjs tests/e2e/job-applications.test.mjs tests/e2e/job-information.test.mjs tests/e2e/study-abroad.test.mjs tests/e2e/education-visa.test.mjs tests/e2e/study-in-india.test.mjs tests/e2e/teaching.test.mjs tests/e2e/policies.test.mjs tests/e2e/homepage.test.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

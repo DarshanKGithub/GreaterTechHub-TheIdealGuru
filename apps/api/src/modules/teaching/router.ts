@@ -8,6 +8,7 @@ import type { AuthOptions } from "../auth/router.js";
 import { email, validate } from "../auth/validation.js";
 import { assignStudent, assignTeacher, classRoster, createClass, listClasses, listStudentClasses, removeStudent } from "./classes.js";
 import { createClassAssessment, saveClassAttendance, saveLesson, saveMark, studentClass, teacherClass, updateClassAssessment } from "./work.js";
+import { teacherOverview } from "./overview.js";
 
 const id = z.string().regex(/^[a-f0-9]{24}$/);
 const title = z.string().trim().min(1).max(140);
@@ -27,7 +28,8 @@ export function teachingRouter(isReady: () => boolean, auth?: AuthOptions) {
   const admin = "/admin/classes";
   const teacher = "/teacher/classes";
   const student = "/me/classes";
-  const paths = [admin, teacher, student];
+  const overview = "/teacher/overview";
+  const paths = [admin, teacher, student, overview];
   router.use(paths, (_request, response, next) => {
     response.setHeader("Cache-Control", "private, no-store");
     if (!auth || !isReady()) throw new HttpError(503, "CLASSES_UNAVAILABLE", "Classes are temporarily unavailable.");
@@ -63,6 +65,8 @@ export function teachingRouter(isReady: () => boolean, auth?: AuthOptions) {
     response.status(204).end();
   });
 
+  router.get(overview, async (request, response) =>
+    response.json({ data: await teacherOverview(await authorized(request, "teacher"), today()), meta: {} }));
   router.get(teacher, async (request, response) =>
     response.json({ data: await listClasses({ teacherId: await authorized(request, "teacher") }), meta: {} }));
   router.get(`${teacher}/:id`, async (request, response) => {

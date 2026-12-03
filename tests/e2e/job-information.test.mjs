@@ -24,7 +24,7 @@ test("Job Information publishes, searches, filters, and privately saves vacancie
     async function login(page, email) {
       await page.goto(`${origin}/login`);
       await page.getByLabel("Email address").fill(email);
-      await page.getByLabel("Password").fill(password);
+      await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Sign in").click();
     }
     async function caller(page) {
@@ -53,7 +53,7 @@ test("Job Information publishes, searches, filters, and privately saves vacancie
     await button(member, "Send verification link").click();
     await member.goto(await verificationLink(memberEmail));
     await member.getByLabel("Name", { exact: true }).fill("Vacancy Reader");
-    await member.getByLabel("Password").fill(password);
+    await member.getByLabel("Password", { exact: true }).fill(password);
     await button(member, "Verify and create account").click();
     await member.getByText("Your account is ready. You can sign in now.").waitFor();
     await login(member, memberEmail);

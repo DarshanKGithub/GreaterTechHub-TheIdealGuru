@@ -40,17 +40,18 @@ export async function grantRoles(actor: UserRecord, targetId: string, nextRoles:
   });
 }
 
-export async function bootstrapSuperAdmin(email: string) {
+export async function bootstrapSuperAdmin(email: string, options: { enrollAtLogin?: boolean } = {}) {
   return db().begin(async (sql) => {
     const [user] = await sql<UserRow[]>`SELECT * FROM users WHERE email = ${email} AND status = 'active' FOR UPDATE`;
     if (!user) throw missing();
-    if (!user.mfaSecret) {
+    if (!user.mfaSecret && !options.enrollAtLogin) {
       throw new HttpError(409, "MFA_ENROLLMENT_REQUIRED", "The account must enable an authenticator first.");
     }
     if (user.roles.includes("super_admin")) return;
     const before = [...user.roles];
     const after = [...before, "super_admin"];
-    await sql`UPDATE users SET roles = ${after}::text[], auth_version = auth_version + 1, updated_at = now() WHERE _id = ${user._id}`;
+    await sql`UPDATE users SET roles = ${after}::text[], privileged_mfa_enrollment = ${!user.mfaSecret},
+      auth_version = auth_version + 1, updated_at = now() WHERE _id = ${user._id}`;
     await sql`INSERT INTO role_audit (_id, action, target_id, before, after)
       VALUES (${newId()}, 'roles.super_admin_bootstrapped', ${user._id}, ${before}::text[], ${after}::text[])`;
   });

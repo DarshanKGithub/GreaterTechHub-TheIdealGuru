@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # The Ideal Guru
 
 Education, career and multi-service marketplace. The repository implements the core membership journey. Of the 24 modules in the supplied Word plan, 14 are implemented and ten are planned. [Plan.md](./Plan.md) records the comparison, pricing, and outstanding product decisions.
@@ -14,6 +13,8 @@ For student-only accounts, sign-in starts or resumes the Word plan’s onboardin
 | 3 · Mobile App | Build and release the app against the completed web platform’s APIs | Planned after Phase 2 web acceptance. |
 
 Start development with Phase 1 web acceptance. The detailed roadmap lists each phase’s deliverables and completion gates. [Plan.md roadmap](./Plan.md#10-roadmap)
+
+The end-to-end product brief and its current engineering checkpoints are tracked in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## Technology
 
@@ -121,7 +122,11 @@ npm run roles:bootstrap -w @tig/api -- operator@example.com
 
 After signing in again with their authenticator, the super admin can manage roles and review recent audit records at `/admin/roles`, linked from `/admin`. Admin, finance, and support roles require prior authenticator enrollment. The bootstrap command is the operator path for granting super admin access. Password reset preserves authenticator enrollment. Future course, booking, partner, and organization resources must enforce their own ownership and organization checks in the API.
 
+To provision a verified Super Admin account for first-time enrollment, run `npm run roles:bootstrap -w @tig/api -- operator@example.com --enroll-at-login` before the operator enables an authenticator. The next password sign-in opens `/mfa/setup` with a QR code and manual setup key. The API grants a full session after the operator confirms a six-digit code. Save the eight displayed recovery codes in an approved secure store. On future sign-ins, use the authenticator or select **Use a recovery code** to use one saved code.
+
 The API uses 15-minute signed access tokens and rotating refresh tokens with a seven-day absolute lifetime. The browser uses HttpOnly cookies and fetches a CSRF token from the same origin for writes. Role changes, password resets, and MFA enrollment invalidate earlier sessions. If email delivery fails, check the SMTP configuration and request a new link after a minute.
+
+**Active sessions** in account settings lists your sessions and lets you revoke another session from your current browser. **Change password** requires your existing password and, when MFA is enabled, a fresh authenticator code. The new password takes effect across all sessions.
 
 ## Student onboarding
 
@@ -375,7 +380,7 @@ npm test
 npm run build
 ```
 
-The default tests cover health responses, the web proxy configuration, question-bank validation, discount thresholds, payment signatures, membership dates, and resume PDF rendering. Set `TEST_DATABASE_URL` to an isolated PostgreSQL database for integration tests covering authentication, onboarding gates, exams, checkout, private resume access, dashboard role boundaries, and report totals. The Phase 1 browser test verifies sign-in, resuming the exam and checkout, confirmed payment, saving the first resume, and opening the dashboard.
+The default tests cover health responses, the web proxy configuration, question-bank validation, discount thresholds, payment signatures, membership dates, and resume PDF rendering. Set `TEST_DATABASE_URL` to an isolated PostgreSQL database for integration tests covering authentication, onboarding gates, exams, checkout, private resume access, dashboard role boundaries, and report totals.
 
 Build both apps before running the browser suite. Keep `TEST_DATABASE_URL` set and build the frontend with a loopback `API_INTERNAL_URL` so the browser can use the test API.
 
@@ -385,6 +390,8 @@ npm run test:e2e
 ```
 
 The browser suite covers the Phase 1 member and admin journeys and all seven web learning modules. It checks English and foreign language learning, including Māori publication, catalog filtering, ₹12,000 checkout, and spoken practice. It also covers Competitive Coaching timed mocks and Certified Courses checkout, assessments, and certificate verification and revocation. Schooling and College coverage includes the ten-month term, College month-end dates, exam and result windows, internship approval, and next-session eligibility. Talent Hunt coverage includes all 11 category options, level fees and prize amounts, category and level isolation, prize ties, refunds, and results accessibility. The suite also checks that archiving a course blocks opening checkout while allowing a payment from an already-open checkout to reconcile.
+
+The latest local checks passed all 42 workspace tests and all 19 browser journeys. The browser suite verifies both School and College membership from sign-in through exam submission, payment capture, first resume save, and dashboard access. The College journey checks semester pricing, the exam discount, and dashboard access after the resume is saved. The suite also covers an expired College exam attempt, first-time MFA, support and notifications, session revocation, and a password change.
 
 The suite uses temporary PostgreSQL schemas, a local email inbox, and simulated Razorpay responses. It checks mobile browser layouts, a delayed mock-test save and reload, and accessibility on several learning screens. CI runs the integration and browser suites against PostgreSQL. An earlier learning backup rehearsal restored migrations 1–10 and synthetic enrollment, progress, and certificate records to a fresh database. Gateway-hosted checkout and external webhook delivery still need a Razorpay Test Mode merchant account and staging HTTPS webhook.
 
@@ -404,11 +411,40 @@ The Study in India browser journey covers college discovery, the ₹2,000 checko
 
 Web career module QA covers all seven career modules with simulated Razorpay and checks mobile browser layouts and accessibility. A local backup rehearsal restored migrations 1–21, class attendance, and audited exam intake settings. An earlier rehearsal restored a synthetic paid visa case and its encrypted document. Hosted Razorpay, deployed visa scanner configuration, and staging acceptance still need a staging environment. Publishing requires approved courses and listings.
 
-## Planned deployment
+## Phase 1 policy previews
 
-Provision separate PostgreSQL databases. Deploy Express to managed Node hosting with HTTPS and a stable webhook URL, and deploy Next.js to Vercel or equivalent. Configure the proxy, cookies, secrets, and allowed origins. Apply versioned migrations, run smoke tests and UAT, and configure monitoring and backup restore.
+The public footer links to `/policies/privacy`, `/policies/refunds`, `/policies/cancellations`, and `/policies/support`. The owner approved the wording and the service-specific refund and cancellation rules. The [approved previews](apps/web/src/features/policies/policy-drafts.ts) are readable without signing in and display a preview notice and `noindex` metadata. Staff review requests through the existing workflows.
 
-The repository comparison covers code and test evidence. Production domain and search visibility, live catalogs, hosted Razorpay checkout and webhook delivery, production visa document scanning, and staging acceptance still require environment verification.
+## Support tickets and notifications
+
+Signed-in users can open and reopen tickets, follow public replies, and view their own ticket history at `/dashboard/support`. Support staff, Admins, and Super Admins use `/admin/support` to assign tickets, set priority, add private notes, reply and resolve requests. Staff replies and resolution appear in the recipient's notification center at `/dashboard/notifications`. Membership activation also generates a notification. Test payments are labeled in their activation notice.
+
+Before publication, add the operating entity and address, support and privacy contacts, grievance officer details, support hours, data retention and parent or guardian consent practices, and the effective date. Confirm the staff owner for requests that need review and disclose program and case milestone values used to calculate refunds before payment. Check the approved pages in staging before release.
+
+The [browser test](tests/e2e/policies.test.mjs) passed for the approved previews. It covers signed-out access from the footer, direct loads, approved policy wording, cross-links, preview metadata, mobile accessibility, and the response for an unknown policy route.
+
+## Phase 1 staging deployment and sign-off
+
+1. Provision staging hosting for the web app and API, a staging PostgreSQL database, a test SMTP inbox, and an HTTPS staging origin. Grant the deployer access to the repository, deployment logs, and staging secret store. A hosting-provider hostname is sufficient. Keep the Razorpay webhook route reachable over HTTPS if browser access to staging is restricted.
+2. From the repository root, install with `npm ci` and build with `npm run build`. Set the web build's `API_INTERNAL_URL` to the deployed API base including `/api/v1`. Run the services with `npm run start -w @tig/web` and `npm run start -w @tig/api`, or use the hosting provider's equivalent start commands. Bind the API to the host and port expected by the provider.
+3. Configure the API from [the environment template](apps/api/.env.example). Use `NODE_ENV=production`, `AUTH_ENABLED=true`, and the exact browser HTTPS origin in `WEB_ORIGIN` without a trailing slash. Use separate staging keys for authentication, MFA, and visa storage. Mount the approved School and College exam bank privately and set `MEMBERSHIP_EXAM_BANK_FILE` to its absolute path. The API applies migrations and publishes configured exam versions at startup. Check `/api/v1/health/live` and `/api/v1/health/ready` through the web proxy, then verify test email and bootstrap the staging Super Admin using the role command above.
+4. Configure [Razorpay Test Mode](#razorpay-checkout-and-membership-activation) with `RAZORPAY_ALLOW_LIVE=false`. Verify signed callbacks on the public webhook, then complete School and College onboarding through exam submission, payment, receipt, resume, and dashboard. Check failed payment retry and refund reconciliation. Configure [private visa storage and ClamAV](#education-visa), then verify clean and rejected synthetic files, scanner unavailability, private access, and restoration of an encrypted upload using a staging backup.
+5. Publish the owner-approved staging catalog. Check that customers can find and use the seven learning and seven career modules with the approved content. Verify staff fulfillment, all three dashboard roles, approved policy pages, and operational monitoring. Record the deployed revision, staging URL, test results, and owner approval in [the Phase 1 plan](Plan.md#phase-1-web-core-learning-and-career).
+
+Use the following owner inputs for staging sign-off.
+
+| Input | What to provide |
+|---|---|
+| Staging access | The hosting project or provider decision, HTTPS staging URL if one exists, deploy and logs access, and an email address for the first staging Super Admin. Connect staging PostgreSQL, test SMTP, private persistent visa storage and ClamAV. |
+| Razorpay Test Mode | Access to configure automatic capture and webhook delivery. Put the Test Mode API credentials and distinct webhook secret in the staging secret store. |
+| Exam banks and catalog | Reviewed School and College exam bank JSON through private storage, plus approved launch content for all 14 modules. Include the prices, schedules, eligibility, provider details and document checklists that apply to each offering. |
+| Policies and service ownership | Legal entity and address, support and privacy contacts, grievance officer contact, support hours, effective date, retention and parent or guardian consent practices, and designated staff for fulfillment, cancellations, disputes and refunds. Include the Talent Hunt tie and payout procedure and any paid portions or milestone amounts used in refund calculations. |
+
+Publish all seven learning modules from `/admin/courses`, including Talent Hunt competitions. Use the corresponding links in `/admin` to publish the seven career catalogs. For Schooling and College Programs and for Study Abroad and Study in India, include approved refund values in the customer-visible offering details. For Education Visa, include the amounts and any separately approved third-party fees in the quote note the customer sees before accepting.
+
+For the staging restore, take a matching database backup and private document snapshot while test writes are paused, or use a coordinated point-in-time backup. Restore both into isolated targets and configure the matching visa storage key through the secret store. Open the restored paid case, download its synthetic document as an authorized user, and confirm that a different student cannot access it. Record the backup reference and result in the [staging acceptance record](Plan.md#phase-1-staging-acceptance-record).
+
+The 18 local browser journeys use simulated payments and scanning where needed. Phase 1 requires staging evidence for hosted Razorpay, the deployed scanner and restore, and the approved policies, courses, and listings before release sign-off.
 
 ## Developer workflow
 
@@ -428,6 +464,3 @@ Feature branches, small pull requests, review, automated checks, updated API con
 ## Ownership and status
 
 Open product requirements are in [Plan.md](./Plan.md). Confirm repository ownership, commercial terms, and licensing with the client.
-=======
-# GreaterTechHub-TheIdealGuru
->>>>>>> 26b3b855f1960bd1283713df8f96928bbd8a1185

@@ -12,7 +12,7 @@ const heading = (page, name) => page.getByRole("heading", { name, exact: true, l
 async function login(page, origin, email) {
   await page.goto(`${origin}/login`);
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await button(page, "Sign in").click();
 }
 
@@ -135,7 +135,7 @@ test("Schooling and College Programs schedule exams and track release, internshi
       await button(page, "Send verification link").click();
       await page.goto(await verificationLink(email));
       await page.getByLabel("Name", { exact: true }).fill(name);
-      await page.getByLabel("Password").fill(password);
+      await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Verify and create account").click();
       await page.getByText("Your account is ready. You can sign in now.").waitFor();
       await login(page, origin, email);
