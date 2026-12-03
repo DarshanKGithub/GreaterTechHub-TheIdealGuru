@@ -5,6 +5,7 @@ import Link from "@/components/site-link";
 import { linkClass } from "@/components/account-ui";
 import { DashboardShell, dashboardPanel } from "@/components/dashboard-ui";
 import { ClassFeedback, ClassList, useClassData } from "./class-ui";
+import { StudentLiveSessions } from "./live-sessions";
 
 export function StudentClasses() {
   const { data, loadError } = useClassData<StudentClass["classroom"][]>("/me/classes");
@@ -20,6 +21,7 @@ export function StudentClassPage({ id }: { id: string }) {
     <ClassFeedback loading={!data} loadError={loadError} />
     {data && <>
       <p>Teacher <strong>{data.classroom.teacher.name}</strong></p>
+      <StudentLiveSessions classId={id} />
       <section className={`${dashboardPanel} space-y-3`}>
         <h2 className="text-xl font-semibold">Lessons</h2>
         {data.lessons.length === 0 && <p>No lessons posted yet.</p>}

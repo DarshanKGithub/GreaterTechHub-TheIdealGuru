@@ -1,7 +1,7 @@
 import type { Account, Enrollment, ExamSummary, Membership, MembershipCategory, MembershipExams, MembershipOrder, MembershipPlans, Role } from "./index.js";
 import type { AssessmentAttemptSummary } from "./assessment.js";
 import type { ResumeSummary } from "./resume.js";
-import type { ClassSummary } from "./teaching.js";
+import type { ClassSummary, UpcomingLiveSession } from "./teaching.js";
 
 export type PaymentMode = MembershipOrder["mode"];
 export type ReportDays = 7 | 30 | 90;
@@ -30,6 +30,7 @@ export type StudentDashboardLearning = {
   attempts: { enrollmentId: string; courseTitle: string; attempt: AssessmentAttemptSummary }[];
   classAssessments: StudentClassAssessment[];
   upcomingClassAssessments: StudentClassAssessment[];
+  upcomingSessions: UpcomingLiveSession[];
 };
 
 type StudentClassAssessment = {

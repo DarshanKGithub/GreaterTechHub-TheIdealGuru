@@ -20,9 +20,18 @@ export type StudentClass = {
   attendance: ClassAttendance[];
 };
 
+export type LiveSessionDraft = { title: string; startsAt: string; endsAt: string; meetingUrl: string };
+export type LiveSession = Omit<LiveSessionDraft, "meetingUrl"> & {
+  id: string; revision: number; cancelledAt: string | null; meetingUrl: string | null; canReschedule: boolean;
+};
+export type UpcomingLiveSession = Pick<LiveSession, "id" | "title" | "startsAt" | "endsAt"> & {
+  classId: string; classTitle: string;
+};
+
 type TeacherOverviewItem = { id: string; classId: string; classTitle: string; title: string };
 export type TeacherOverview = {
   classes: ClassSummary[];
+  upcomingSessions: UpcomingLiveSession[];
   pendingMarks: (TeacherOverviewItem & { dueOn: string | null; missing: number })[];
   upcoming: (TeacherOverviewItem & { dueOn: string })[];
   activity: (TeacherOverviewItem & { kind: "lesson" | "assessment"; createdAt: string })[];

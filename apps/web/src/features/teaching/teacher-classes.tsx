@@ -8,6 +8,7 @@ import { WorkspaceState } from "@/components/workspace-state";
 import { accountMutation } from "@/lib/auth-api";
 import { AssessmentEditor, LessonEditor } from "./class-editors";
 import { ClassFeedback, formText, useClassData } from "./class-ui";
+import { TeacherLiveSessions } from "./live-sessions";
 import { teacherSections as sections, type TeacherSection, type TeacherSectionId } from "./teacher-sections";
 import styles from "./teacher-dashboard.module.css";
 
@@ -62,7 +63,7 @@ function ClassWorkspace({ id, section }: { id: string; section?: TeacherSectionI
           </nav>}
           {!section && counts && (
             <dl className={styles.tools}>
-              {sections.map((item) => (
+              {sections.filter((item) => item.id !== "live-sessions").map((item) => (
                 <div key={item.id} className={styles.tool}>
                   <dt>{item.title}</dt>
                   <dd className={styles.muted}>{counts[item.id]}</dd>
@@ -77,6 +78,9 @@ function ClassWorkspace({ id, section }: { id: string; section?: TeacherSectionI
       </div>
       {data && section && (
         <>
+          {section === "live-sessions" && <TeachingSection section={sections[5]}>
+            <TeacherLiveSessions classPath={classPath} />
+          </TeachingSection>}
           {section === "students" && (
             <TeachingSection section={sections[0]}>
               {data.students.length === 0 ? <p className={styles.muted}>No students have been assigned to this class.</p> : (

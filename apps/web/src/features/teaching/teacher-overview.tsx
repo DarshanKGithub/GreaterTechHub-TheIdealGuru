@@ -7,6 +7,7 @@ import { formatDueDate } from "@/features/dashboards/due-date";
 import styles from "@/features/dashboards/overview.module.css";
 import { formatDate } from "@/features/membership/payment-ui";
 import { useClassData } from "./class-ui";
+import { UpcomingLiveSessions } from "./live-sessions";
 
 function AssignedClasses({ classes }: { classes: ClassSummary[] }) {
   if (!classes.length) return <p className={styles.muted}>Your classes will appear here after an administrator assigns them.</p>;
@@ -38,6 +39,7 @@ export function TeacherDashboard() {
       {loadError ? <WorkspaceState title="Teaching overview couldn’t load" description={loadError} onRetry={retry} />
         : !data ? <p role="status" className={styles.panel}>Loading teaching overview…</p> : (
           <div className={styles.grid}>
+            <UpcomingLiveSessions sessions={data.upcomingSessions} teacher />
             <section className={styles.panel} aria-labelledby="teacher-marks">
               <h2 id="teacher-marks">Marks to record</h2>
               {!data.pendingMarks.length ? <p className={`${styles.muted} mt-2`}>No marks to record for assessments due today or earlier, or without a due date.</p>

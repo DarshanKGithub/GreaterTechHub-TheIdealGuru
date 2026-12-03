@@ -372,6 +372,22 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await target.send("get", "/admin/reports", 200);
     await target.send("get", "/admin/super-admin/reports", 403);
     await target.send("get", "/admin/super-admin/operations", 403);
+    const managedContent = "/admin/super-admin/content/announcements";
+    const publicContent = "/content/homepage-announcements";
+    await target.send("get", managedContent, 403);
+    await target.send("post", managedContent, 403, { title: "Restricted", body: "Restricted content" });
+    await request(app).post(`/api/v1${managedContent}`).set("Cookie", [...operator.state.values()].join("; "))
+      .send({ title: "Missing CSRF", body: "Denied" }).expect(403);
+    const announcement = (await operator.send("post", managedContent, 201, { title: "Release notice", body: "Draft body" })).body.data;
+    const path = `${managedContent}/${announcement.id}`;
+    const visitor = await request(app).get(`/api/v1${publicContent}`).expect(200);
+    expect(visitor.body.data).toEqual([]);
+    const published = (await operator.send("patch", path, 200, { action: "publish", revision: announcement.revision })).body.data;
+    await operator.send("patch", path, 409, { action: "unpublish", revision: announcement.revision });
+    const publicPage = (await request(app).get(`/api/v1${publicContent}`).expect(200)).body.data;
+    expect(publicPage).toEqual([published.published]);
+    expect(Object.keys(publicPage[0]).sort()).toEqual(["body", "id", "publishedAt", "title"]);
+    await operator.send("patch", path, 200, { action: "unpublish", revision: published.revision });
     await target.send("get", "/ADMIN/super-admin/operations/export?view=daily", 403);
     await target.send("get", "/ADMIN/super-admin/reports/", 403);
     await target.send("put", "/admin/super-admin/exam-intake/school", 403, { accepting: false });

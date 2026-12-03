@@ -11,17 +11,19 @@ import { dashboardEnrollments } from "../learning/service.js";
 import { recentStudentAttempts } from "../learning/assessment-attempts.js";
 import { listStudentClasses } from "../teaching/classes.js";
 import { studentClassAssessments } from "../teaching/work.js";
+import { upcomingLiveSessions } from "../teaching/sessions.js";
 
 async function studentLearning(userId: string, mode: PaymentMode): Promise<StudentDashboardLearning> {
   const limit = 6;
-  const [enrollments, classes, attempts, classAssessments, upcomingClassAssessments] = await Promise.all([
+  const [enrollments, classes, attempts, classAssessments, upcomingClassAssessments, upcomingSessions] = await Promise.all([
     dashboardEnrollments(userId, mode, limit),
     listStudentClasses(userId, limit),
     recentStudentAttempts(userId, mode, limit),
     studentClassAssessments(userId, limit),
     studentClassAssessments(userId, limit, true),
+    upcomingLiveSessions({ studentId: userId }, limit),
   ]);
-  return { enrollments, classes, attempts, classAssessments, upcomingClassAssessments };
+  return { enrollments, classes, attempts, classAssessments, upcomingClassAssessments, upcomingSessions };
 }
 
 export async function memberDashboard(

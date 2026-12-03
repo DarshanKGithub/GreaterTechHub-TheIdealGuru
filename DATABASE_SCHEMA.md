@@ -13,4 +13,6 @@ Migration 22 adds the support and notification tables. Ticket creation uses a un
 
 Migration 25 adds `notification_preferences`. Accounts without a preference row receive both in-app support and membership updates by default.
 
+Migration 26 adds homepage announcement drafts and their published snapshots. Migration 27 adds live sessions linked to teaching classes, with absolute start and end times, revisions, and optional cancellation timestamps.
+
 See the [migration registry](apps/api/src/db/database.ts) for the learning, teaching and career schemas. Keep migrated environments aligned with the API revision and rehearse recovery of the database and private documents together.

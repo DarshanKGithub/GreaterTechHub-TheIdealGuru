@@ -1,11 +1,12 @@
 import type { TeacherOverview } from "@tig/contracts";
 import { db } from "../../db/database.js";
 import { listClasses } from "./classes.js";
+import { upcomingLiveSessions } from "./sessions.js";
 
 export async function teacherOverview(teacherId: string, today: string): Promise<TeacherOverview> {
   const sql = db();
   const limit = 6;
-  const [classes, pendingMarks, upcoming, activity] = await Promise.all([
+  const [classes, pendingMarks, upcoming, activity, upcomingSessions] = await Promise.all([
     listClasses({ teacherId }),
     sql<TeacherOverview["pendingMarks"]>`
       SELECT a._id AS id, c._id AS class_id, c.title AS class_title, a.title, a.due_on::text AS due_on,
@@ -36,6 +37,7 @@ export async function teacherOverview(teacherId: string, today: string): Promise
       ) activity ON true
       WHERE c.teacher_id = ${teacherId}
       ORDER BY activity.created_at DESC, activity.kind, activity.id DESC LIMIT ${limit}`,
+    upcomingLiveSessions({ teacherId }, limit),
   ]);
-  return { classes, pendingMarks, upcoming, activity };
+  return { classes, pendingMarks, upcoming, activity, upcomingSessions };
 }

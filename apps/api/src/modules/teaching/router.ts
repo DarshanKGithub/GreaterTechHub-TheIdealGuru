@@ -9,6 +9,7 @@ import { email, validate } from "../auth/validation.js";
 import { assignStudent, assignTeacher, classRoster, createClass, listClasses, listStudentClasses, removeStudent } from "./classes.js";
 import { createClassAssessment, saveClassAttendance, saveLesson, saveMark, studentClass, teacherClass, updateClassAssessment } from "./work.js";
 import { teacherOverview } from "./overview.js";
+import { changeLiveSession, createLiveSession, listClassSessions } from "./sessions.js";
 
 const id = z.string().regex(/^[a-f0-9]{24}$/);
 const title = z.string().trim().min(1).max(140);
@@ -22,6 +23,21 @@ const markForm = z.strictObject({ points: z.number().int().min(0).max(1000) });
 const attendanceForm = z.strictObject({ day: z.iso.date(), status: z.enum(classAttendanceStatuses) });
 const dateQuery = z.strictObject({ day: z.iso.date().optional() });
 const today = () => new Date().toISOString().slice(0, 10);
+const sessionDraft = z.strictObject({
+  title: title.refine((value) => !/[\r\n\u0000]/u.test(value), "Enter a single-line session title."),
+  startsAt: z.iso.datetime({ offset: true }),
+  endsAt: z.iso.datetime({ offset: true }),
+  meetingUrl: z.string().trim().max(2048).refine((value) => {
+    const parsed = URL.parse(value);
+    return /^https:\/\//i.test(value) && parsed?.protocol === "https:" &&
+      !parsed.username && !parsed.password && !/[\u0000-\u001f\u007f]/u.test(value);
+  }, "Enter an HTTPS meeting link.").transform((value) => new URL(value).href).pipe(z.string().max(2048)),
+});
+const version = z.number().int().nonnegative().max(2_147_483_646);
+const sessionChange = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("reschedule"), revision: version, draft: sessionDraft }),
+  z.strictObject({ action: z.literal("cancel"), revision: version }),
+]);
 
 export function teachingRouter(isReady: () => boolean, auth?: AuthOptions) {
   const router = express.Router();
@@ -74,6 +90,21 @@ export function teachingRouter(isReady: () => boolean, auth?: AuthOptions) {
     const day = validate(dateQuery, request.query).day ?? today();
     response.json({ data: await teacherClass(teacherId, validate(id, request.params.id), day), meta: {} });
   });
+  router.get(`${teacher}/:id/sessions`, async (request, response) => {
+    const teacherId = await authorized(request, "teacher");
+    response.json({ data: await listClassSessions(validate(id, request.params.id), { teacherId }), meta: {} });
+  });
+  router.post(`${teacher}/:id/sessions`, async (request, response) => {
+    const teacherId = await authorized(request, "teacher");
+    const session = await createLiveSession(teacherId, validate(id, request.params.id), validate(sessionDraft, request.body));
+    response.status(201).json({ data: session, meta: {} });
+  });
+  router.patch(`${teacher}/:id/sessions/:sessionId`, async (request, response) => {
+    const teacherId = await authorized(request, "teacher");
+    const { revision, ...change } = validate(sessionChange, request.body);
+    const session = await changeLiveSession(teacherId, validate(id, request.params.id), validate(id, request.params.sessionId), revision, change);
+    response.json({ data: session, meta: {} });
+  });
   router.post(`${teacher}/:id/lessons`, async (request, response) => {
     const data = await saveLesson(await authorized(request, "teacher"), validate(id, request.params.id), validate(lessonForm, request.body));
     response.status(201).json({ data, meta: {} });
@@ -109,5 +140,9 @@ export function teachingRouter(isReady: () => boolean, auth?: AuthOptions) {
     response.json({ data: await listStudentClasses(await authorized(request, "student")), meta: {} }));
   router.get(`${student}/:id`, async (request, response) =>
     response.json({ data: await studentClass(await authorized(request, "student"), validate(id, request.params.id)), meta: {} }));
+  router.get(`${student}/:id/sessions`, async (request, response) => {
+    const studentId = await authorized(request, "student");
+    response.json({ data: await listClassSessions(validate(id, request.params.id), { studentId }), meta: {} });
+  });
   return router;
 }

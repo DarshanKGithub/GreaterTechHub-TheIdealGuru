@@ -103,7 +103,7 @@ test("Class assignments govern teacher edits and private student records", { tim
     await heading(teacher, "Mathematics A").waitFor();
     const tools = teacher.getByRole("navigation", { name: "Class tools" });
     for (const [title, id] of [["Students", "students"], ["Attendance", "attendance"], ["Lessons", "lessons"],
-      ["Assessments", "assessments"], ["Marks", "marks"]]) {
+      ["Assessments", "assessments"], ["Marks", "marks"], ["Live sessions", "live-sessions"]]) {
       assert.equal(await link(tools, title).getAttribute("href"), `/teacher/classes/${firstId}/${id}`);
     }
     assert.equal(await teacher.getByRole("region", { name: "Attendance" }).count(), 0);
@@ -132,6 +132,42 @@ test("Class assignments govern teacher edits and private student records", { tim
     await teach("post", `${otherClass}/assessments`, 404, { title: "Unassigned", instructions: "Unassigned", maxPoints: 10, dueOn: null });
     await teach("put", `${otherClass}/students/${outsider.id}/attendance`, 404, { day: "2026-01-01", status: "present" });
     await teach("put", `${classroom}/students/${outsider.id}/attendance`, 404, { day: "2026-01-01", status: "present" });
+
+    const schedule = `${classroom}/sessions`;
+    const meetingUrl = "https://meet.example.test/fractions";
+    const starts = new Date(Date.now() + 2 * 86_400_000);
+    starts.setSeconds(0, 0);
+    const ends = new Date(starts.getTime() + 3_600_000);
+    const localTime = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    const sessionDraft = { title: "Fractions live session", startsAt: starts.toISOString(), endsAt: ends.toISOString(), meetingUrl };
+    await teach("post", `${otherClass}/sessions`, 404, sessionDraft);
+    await teach("post", schedule, 400, { ...sessionDraft, meetingUrl: "http://meet.example.test/fractions" });
+    await teach("post", schedule, 400, { ...sessionDraft, endsAt: starts.toISOString() });
+    await link(tools, "Live sessions").click();
+    await teacher.getByText("New live session", { exact: true }).click();
+    await teacher.getByLabel("Session title").fill(sessionDraft.title);
+    await teacher.getByLabel("Starts (local time)").fill(localTime(starts));
+    await teacher.getByLabel("Ends (local time)").fill(localTime(ends));
+    await teacher.getByLabel("Meeting link", { exact: true }).fill(meetingUrl);
+    await button(teacher, "Schedule session").click();
+    await teacher.getByText("Live session scheduled.", { exact: true }).waitFor();
+    const [session] = await teach("get", schedule, 200);
+    assert.equal(session.meetingUrl, meetingUrl);
+    await teach("post", schedule, 409, { ...sessionDraft, title: "Conflicting session" });
+    await teacher.getByText("Edit session", { exact: true }).click();
+    const editSession = teacher.locator("details").filter({ has: button(teacher, "Save session changes") });
+    const movedStart = new Date(starts.getTime() + 3_600_000);
+    const movedEnd = new Date(ends.getTime() + 3_600_000);
+    await editSession.getByLabel("Session title").fill("Fractions discussion");
+    await editSession.getByLabel("Starts (local time)").fill(localTime(movedStart));
+    await editSession.getByLabel("Ends (local time)").fill(localTime(movedEnd));
+    await button(editSession, "Save session changes").click();
+    await teacher.getByText("Live session updated.", { exact: true }).waitFor();
+    const [rescheduled] = await teach("get", schedule, 200);
+    assert.equal(rescheduled.startsAt, movedStart.toISOString());
+    assert.equal(rescheduled.endsAt, movedEnd.toISOString());
+    await teach("patch", `${schedule}/${session.id}`, 409, { action: "cancel", revision: session.revision });
+    await checkAccessibility(teacher, "Teacher live-session schedule");
 
     await link(tools, "Lessons").click();
     await teacher.waitForURL(`**/teacher/classes/${firstId}/lessons`);
@@ -187,8 +223,11 @@ test("Class assignments govern teacher edits and private student records", { tim
     assert.deepEqual(overview.pendingMarks.map(({ title, missing }) => ({ title, missing })), [{ title: "Fractions exercise", missing: 1 }]);
     assert.deepEqual(overview.upcoming.map(({ title }) => title), ["Earlier worksheet", "Later worksheet"]);
     assert.equal(overview.activity[0].title, "Earlier worksheet");
+    assert.equal(overview.upcomingSessions[0].title, "Fractions discussion");
+    assert.equal(Object.hasOwn(overview.upcomingSessions[0], "meetingUrl"), false);
     await teacher.goto(`${origin}/teacher`);
     await teacher.getByRole("region", { name: "Marks to record" }).getByText("1 mark to record", { exact: true }).waitFor();
+    await teacher.getByRole("region", { name: "Upcoming live sessions" }).getByRole("link", { name: "Fractions discussion" }).waitFor();
     assert.equal(await teacher.getByText("Mathematics B", { exact: true }).count(), 0);
     await checkWorkspaceNavigation(teacher, "Teacher", "Overview");
     await teach("put", `${mark}/${peer.id}`, 204, { points: 4 });
@@ -204,6 +243,9 @@ test("Class assignments govern teacher edits and private student records", { tim
     await link(student, "Mathematics A").click();
     await heading(student, "Mathematics A").waitFor();
     await student.getByText("Your mark 8 of 10", { exact: true }).waitFor();
+    const studentLive = student.getByRole("region", { name: "Live sessions", exact: true });
+    await studentLive.getByRole("heading", { name: "Fractions discussion" }).waitFor();
+    assert.equal(await link(studentLive, "Open meeting link").getAttribute("href"), meetingUrl);
     const learn = await caller(student);
     const own = await learn("get", `/me/classes/${firstId}`, 200);
     assert.equal(own.assessments[0].points, 8);
@@ -211,8 +253,20 @@ test("Class assignments govern teacher edits and private student records", { tim
     assert.ok(!JSON.stringify(own).includes(peer.id));
     assert.ok(!Object.hasOwn(own, "students"));
     await learn("get", `/me/classes/${second}`, 404);
+    await learn("get", `/me/classes/${second}/sessions`, 404);
+    await learn("get", `/me/classes/${firstId}/sessions`, 200);
+    await learn("post", schedule, 403, sessionDraft);
     await learn("get", classroom, 403);
     await learn("get", "/teacher/overview", 403);
+
+    await teacher.goto(`${origin}${classroom}/live-sessions`);
+    await teacher.getByText("Cancel session", { exact: true }).click();
+    await button(teacher, "Confirm cancellation").click();
+    await teacher.getByText("Live session cancelled.", { exact: true }).waitFor();
+    await student.reload();
+    await studentLive.getByText("Cancelled", { exact: true }).waitFor();
+    assert.equal(await link(studentLive, "Open meeting link").count(), 0);
+    assert.equal((await learn("get", `/me/classes/${firstId}/sessions`, 200))[0].meetingUrl, null);
 
     await login(replacement, secondTeacher.email);
     await heading(replacement, "Teacher dashboard").waitFor();
@@ -225,6 +279,7 @@ test("Class assignments govern teacher edits and private student records", { tim
     await button(admin, "Assign teacher").click();
     await admin.getByText("Teacher assigned.", { exact: true }).waitFor();
     await teach("get", classroom, 404);
+    await teach("post", schedule, 404, sessionDraft);
     assert.ok(!(await teach("get", "/teacher/overview", 200)).classes.some(({ id }) => id === firstId));
     await teach("put", `${mark}/${learner.id}`, 404, { points: 9 });
     assert.equal((await teachReplacement("get", classroom, 200)).assessments[0].marks.length, 2);
@@ -232,6 +287,7 @@ test("Class assignments govern teacher edits and private student records", { tim
     await button(admin, `Remove ${learner.name} from class`).click();
     await admin.getByText("Student removed.", { exact: true }).waitFor();
     await learn("get", `/me/classes/${firstId}`, 404);
+    await learn("get", `/me/classes/${firstId}/sessions`, 404);
     await teachReplacement("put", `${mark}/${learner.id}`, 404, { points: 9 });
     const updated = await teachReplacement("get", `${classroom}?day=${day}`, 200);
     assert.deepEqual(updated.students, [{ id: peer.id, name: peer.name }]);

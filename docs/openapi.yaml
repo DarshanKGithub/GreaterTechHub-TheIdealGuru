@@ -539,13 +539,140 @@ paths:
           $ref: "#/components/responses/SignInRequired"
         "403":
           description: Student-only accounts must complete the published exam, confirmed membership payment and first resume save.
+  /content/homepage-announcements:
+    get:
+      operationId: listPublishedAnnouncements
+      responses:
+        "200":
+          description: Returns the three most recently published homepage announcements. Drafts and unpublished announcements are private.
+  /admin/super-admin/content/announcements:
+    get:
+      operationId: listManagedAnnouncements
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns drafts, published snapshots, and revisions for Super Admins.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: createAnnouncementDraft
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        $ref: "#/components/requestBodies/AnnouncementDraft"
+      responses:
+        "201":
+          description: Creates an unpublished homepage announcement.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/super-admin/content/announcements/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ContentOrClassId"
+    patch:
+      operationId: changeHomepageAnnouncement
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [action, revision, title, body]
+                  properties:
+                    action: { const: save }
+                    revision: { type: integer, minimum: 0 }
+                    title: { type: string, minLength: 1, maxLength: 120 }
+                    body: { type: string, minLength: 1, maxLength: 1000 }
+                - type: object
+                  additionalProperties: false
+                  required: [action, revision]
+                  properties:
+                    action: { type: string, enum: [publish, unpublish] }
+                    revision: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Saves the draft, publishes a snapshot, or removes it from the public homepage.
+        "409":
+          description: The announcement revision is stale.
+  /teacher/classes/{id}/sessions:
+    parameters:
+      - $ref: "#/components/parameters/ContentOrClassId"
+    get:
+      operationId: listTeacherLiveSessions
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Lists upcoming and in-progress sessions for the assigned class. Cancelled records remain visible until their scheduled end and omit the meeting URL.
+        "404":
+          description: The class is unavailable to this account.
+    post:
+      operationId: scheduleLiveSession
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveSessionDraft"
+      responses:
+        "201":
+          description: Creates a live session for a future time slot in an assigned class.
+        "409":
+          description: The time slot overlaps another active session for the class.
+  /teacher/classes/{id}/sessions/{sessionId}:
+    parameters:
+      - $ref: "#/components/parameters/ContentOrClassId"
+      - in: path
+        name: sessionId
+        required: true
+        schema: { type: string, pattern: '^[0-9a-f]{24}$' }
+    patch:
+      operationId: changeLiveSession
+      security: [{ AccessCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [action, revision, draft]
+                  properties:
+                    action: { const: reschedule }
+                    revision: { type: integer, minimum: 0 }
+                    draft:
+                      $ref: "#/components/schemas/LiveSessionDraft"
+                - type: object
+                  additionalProperties: false
+                  required: [action, revision]
+                  properties:
+                    action: { const: cancel }
+                    revision: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Reschedules or cancels a session for an assigned class.
+        "409":
+          description: The session revision is stale, the change overlaps another session, or the session is closed for the requested action.
+  /me/classes/{id}/sessions:
+    parameters:
+      - $ref: "#/components/parameters/ContentOrClassId"
+    get:
+      operationId: listStudentLiveSessions
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns upcoming and in-progress sessions for a class in the student's active roster. Cancelled sessions omit the meeting URL.
+        "404":
+          description: The class is unavailable to this account.
   /teacher/overview:
     get:
       operationId: getTeacherOverview
       security: [{ AccessCookie: [] }]
       responses:
         "200":
-          description: Returns assigned classes, missing marks for due or undated assessments, upcoming assessment deadlines, and recent lesson and assessment activity. All records are scoped to the authenticated teacher.
+          description: Returns assigned classes, missing marks, upcoming assessment deadlines and live sessions, and recent lesson and assessment activity. All records are scoped to the authenticated teacher.
         "401":
           $ref: "#/components/responses/SignInRequired"
         "403":
@@ -1181,6 +1308,11 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   parameters:
+    ContentOrClassId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, pattern: '^[0-9a-f]{24}$' }
     OperationsMode:
       in: query
       name: mode
@@ -1247,6 +1379,17 @@ components:
       name: __Host-tig_refresh
       description: The cookie is named tig_refresh for HTTP development origins.
   requestBodies:
+    AnnouncementDraft:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [title, body]
+            additionalProperties: false
+            properties:
+              title: { type: string, minLength: 1, maxLength: 120 }
+              body: { type: string, minLength: 1, maxLength: 1000 }
     SupportTicketAction:
       required: true
       content:
@@ -1328,6 +1471,15 @@ components:
     RateLimited:
       description: The request limit was exceeded.
   schemas:
+    LiveSessionDraft:
+      type: object
+      required: [title, startsAt, endsAt, meetingUrl]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 140 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        meetingUrl: { type: string, format: uri, maxLength: 2048, pattern: '^https://' }
     ResumeUpdate:
       type: object
       additionalProperties: false

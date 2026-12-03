@@ -20,6 +20,7 @@ import { educationVisaRouter } from "./modules/education-visa/router.js";
 import { teachingRouter } from "./modules/teaching/router.js";
 import { notificationsRouter } from "./modules/notifications/router.js";
 import { supportRouter } from "./modules/support/router.js";
+import { contentRouter } from "./modules/content/router.js";
 import type { VisaDocumentStore } from "./modules/education-visa/storage.js";
 
 type DatabaseStatus = Readiness["database"] | "unavailable";
@@ -84,6 +85,7 @@ export function createApp(databaseStatus: () => DatabaseStatus, auth?: AuthOptio
   app.use("/api/v1", teachingRouter(() => databaseStatus() === "connected", auth));
   app.use("/api/v1", supportRouter(() => databaseStatus() === "connected", auth));
   app.use("/api/v1", notificationsRouter(() => databaseStatus() === "connected", auth));
+  app.use("/api/v1", contentRouter(() => databaseStatus() === "connected", auth));
 
   app.use((_request, response) => {
     sendError(response, 404, "NOT_FOUND", "Route not found.");

@@ -2,6 +2,7 @@ import type { Enrollment, MemberDashboard, StudentDashboardLearning } from "@tig
 import Link from "@/components/site-link";
 import { categoryLabels } from "@/features/membership/labels";
 import { formatDate } from "@/features/membership/payment-ui";
+import { UpcomingLiveSessions } from "@/features/teaching/live-sessions";
 import { formatDueDate } from "./due-date";
 import styles from "./overview.module.css";
 
@@ -40,6 +41,7 @@ export function StudentHome({ dashboard, learning }: { dashboard: MemberDashboar
       </header>
 
       <div className={styles.grid}>
+        <UpcomingLiveSessions sessions={learning.upcomingSessions} />
         <section className={styles.panel} aria-labelledby="student-upcoming">
           <div className={styles.sectionHead}>
             <h2 id="student-upcoming">Upcoming assessments</h2>

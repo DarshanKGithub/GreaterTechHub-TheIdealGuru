@@ -22,6 +22,8 @@ import { examIntakeSchema } from "./exam-intake-schema.js";
 import { supportSchema } from "./support-schema.js";
 import { mfaSchema, privilegedEnrollmentSchema } from "./mfa-schema.js";
 import { notificationPreferenceSchema } from "./notification-preference-schema.js";
+import { contentSchema } from "./content-schema.js";
+import { sessionScheduleSchema } from "./session-schedule-schema.js";
 
 let pool: Sql | undefined;
 
@@ -62,6 +64,8 @@ export async function migrateDatabase() {
       mfaSchema,
       privilegedEnrollmentSchema,
       notificationPreferenceSchema,
+      contentSchema,
+      sessionScheduleSchema,
     ];
     const applied = new Set((await sql<{ version: number }[]>`SELECT version FROM schema_migrations`).map(({ version }) => version));
     for (const [index, migration] of migrations.entries()) {
