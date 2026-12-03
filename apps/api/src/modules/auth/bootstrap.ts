@@ -11,11 +11,11 @@ try {
   if (flags.length > 1 || (flags.length === 1 && flags[0] !== "--enroll-at-login")) {
     throw new HttpError(400, "INVALID_ARGUMENTS", "Usage: roles:bootstrap -- <verified-email> [--enroll-at-login]");
   }
-  const { AUTH_ENABLED, DATABASE_URL } = parseEnv(process.env);
+  const { AUTH_ENABLED, DATABASE_URL, DATABASE_URL_UNPOOLED } = parseEnv(process.env);
   if (!AUTH_ENABLED || !DATABASE_URL) throw new HttpError(503, "AUTH_DISABLED", "Configure and enable backend authentication first.");
 
   openDatabase(DATABASE_URL);
-  await migrateDatabase();
+  await migrateDatabase(DATABASE_URL_UNPOOLED);
   await bootstrapSuperAdmin(target, { enrollAtLogin: flags.includes("--enroll-at-login") });
   console.info("Super admin access is set. The user must sign in again.");
 } catch (error) {

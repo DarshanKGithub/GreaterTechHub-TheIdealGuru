@@ -42,8 +42,17 @@ export function db() {
   return pool;
 }
 
-export async function migrateDatabase() {
-  await db().begin(async (sql) => {
+export async function migrateDatabase(unpooledUrl?: string) {
+  const migrationConnection = unpooledUrl ? postgres(unpooledUrl, { max: 1, connect_timeout: 10 }) : undefined;
+  try {
+    await applyMigrations(migrationConnection ?? db());
+  } finally {
+    await migrationConnection?.end({ timeout: 5 });
+  }
+}
+
+async function applyMigrations(connection: Sql) {
+  await connection.begin(async (sql) => {
     await sql`SELECT pg_advisory_xact_lock(37432001)`;
     await sql`CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY)`;
     const migrations = [

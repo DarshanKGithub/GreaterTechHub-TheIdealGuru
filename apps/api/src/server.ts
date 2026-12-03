@@ -42,8 +42,9 @@ const server = app.listen(env.PORT, env.HOST, () => {
 
 if (databaseUri) {
   openDatabase(databaseUri);
-  migrateDatabase()
+  migrateDatabase(env.DATABASE_URL_UNPOOLED)
     .then(async () => {
+      await db()`SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1`;
       if (auth) await publishExamVersions(exams);
       databaseReady = true;
       maintenance = setInterval(() => {

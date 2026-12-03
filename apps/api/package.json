@@ -8,6 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "start:neon": "node --env-file-if-exists=../../.env.local --env-file-if-exists=../../.env --input-type=module -e \"process.env.NODE_ENV = 'production'; await import('./dist/server.js')\"",
     "roles:bootstrap": "npm run build -w @tig/contracts && tsx src/modules/auth/bootstrap.ts",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",

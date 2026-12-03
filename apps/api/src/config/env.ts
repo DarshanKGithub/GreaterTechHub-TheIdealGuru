@@ -2,16 +2,18 @@ import { z } from "zod";
 
 const optionalText = z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional());
 const optionalKey = z.preprocess((value) => value === "" ? undefined : value, z.string().regex(/^[0-9a-f]{64}$/i).optional());
+const postgresUrl = z.preprocess(
+  (value) => value === "" ? undefined : value,
+  z.string().regex(/^postgres(?:ql)?:\/\/\S+$/).optional(),
+);
 const flag = z.enum(["true", "false"]).transform((value) => value === "true");
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   HOST: z.string().trim().min(1).default("localhost"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_URL: z.preprocess(
-    (value) => (value === "" ? undefined : value),
-    z.string().regex(/^postgres(?:ql)?:\/\/\S+$/).optional(),
-  ),
+  DATABASE_URL: postgresUrl,
+  DATABASE_URL_UNPOOLED: postgresUrl,
   AUTH_ENABLED: flag.default(false),
   MEMBERSHIP_EXAM_BANK_FILE: optionalText,
   RAZORPAY_ENABLED: flag.default(false),
@@ -38,6 +40,10 @@ const schema = z.object({
   const requireField = (path: keyof typeof env, valid: boolean, message: string) => {
     if (!valid) context.addIssue({ code: "custom", path: [path], message });
   };
+
+  if (env.DATABASE_URL_UNPOOLED) {
+    requireField("DATABASE_URL", Boolean(env.DATABASE_URL), "Configure the primary database URL alongside the migration URL.");
+  }
 
   if (env.AUTH_ENABLED || production) {
     requireField("AUTH_ENABLED", env.AUTH_ENABLED, "Authentication must be enabled in production.");
