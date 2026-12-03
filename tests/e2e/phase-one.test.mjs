@@ -27,10 +27,10 @@ async function register(page, fixture, email, name) {
   await page.getByText("Your account is ready. You can sign in now.").waitFor();
 }
 
-async function login(page, origin, email) {
+async function login(page, origin, email, accountPassword = password) {
   await page.goto(`${origin}/login`);
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(accountPassword);
   await page.getByLabel("Password", { exact: true }).press("Enter");
 }
 
@@ -136,6 +136,17 @@ test("Super Admin MFA, student support, and account security work across browser
     await student.getByLabel("New password").fill("Another synthetic QA password");
     await button(student, "Update password").click();
     await student.waitForURL("**/login");
+
+    await link(student, "Forgot password?").click();
+    await student.getByLabel("Email address").fill("ticket.student@example.test");
+    await button(student, "Send reset link").click();
+    await student.goto(await fixture.passwordResetLink("ticket.student@example.test"));
+    const resetPassword = "A third synthetic QA password";
+    await student.getByLabel("Password", { exact: true }).fill(resetPassword);
+    await button(student, "Reset password").click();
+    await student.getByText("Your password is updated. Sign in with the new password.").waitFor();
+    await login(student, origin, "ticket.student@example.test", resetPassword);
+    await heading(student, "Membership exam").waitFor();
   } finally {
     await browser.close();
   }

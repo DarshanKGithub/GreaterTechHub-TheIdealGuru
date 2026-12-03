@@ -10,6 +10,7 @@ import { createVisaDocumentStore, scanVisaDocument } from "../../apps/api/dist/m
 import { setup } from "./phase-one-fixture.mjs";
 import { interceptCheckout } from "./razorpay-simulator.mjs";
 import { checkAccessibility } from "./accessibility.mjs";
+import { rehearseVisaRestore } from "./visa-restore-rehearsal.mjs";
 
 const password = "Synthetic education visa QA password";
 const root = "/education-visa";
@@ -43,9 +44,10 @@ test("Education Visa quotes country services, protects scanned documents and tra
     for (const file of await readdir(directory)) await unlink(join(directory, file));
     await rmdir(directory);
   });
-  const store = createVisaDocumentStore({
+  const storageOptions = {
     directory, key: randomBytes(32), scan: (bytes) => scanVisaDocument(bytes, "127.0.0.1", scanner.address().port),
-  });
+  };
+  const store = createVisaDocumentStore(storageOptions);
   const { origin, sql, gateway, staffAccount, verificationLink } = await setup(t, store);
   const api = `${origin}/api/v1`;
   const browser = await chromium.launch({ executablePath: process.env.TIG_E2E_BROWSER_EXECUTABLE });
@@ -265,6 +267,33 @@ test("Education Visa quotes country services, protects scanned documents and tra
     assert.equal(withReplacement.payments.find(({ orderId }) => orderId === oldOrder.id).status, "refund_pending");
     assert.equal((await other("post", `${mine}/${pendingCase.id}/cancel`, {}, 200)).status, "cancelled");
     await other("post", `/visa-orders/${freshOrder.id}/payment`, {}, 409);
+
+    if (process.env.TIG_E2E_VISA_RESTORE === "1") {
+      const originalMethods = { ...store };
+      const originalOrder = await own("get", orderPath, undefined, 200);
+      const version = await rehearseVisaRestore({
+        source: sql,
+        originalDocuments: directory,
+        verify: async (restoredDirectory) => {
+          Object.assign(store, createVisaDocumentStore({ ...storageOptions, directory: restoredDirectory }));
+          try {
+            const restoredCase = await own("get", personal, undefined, 200);
+            assert.deepEqual(restoredCase.history, decided.history);
+            assert.equal(restoredCase.status, "decided");
+            const restoredOrder = await own("get", orderPath, undefined, 200);
+            assert.equal(restoredOrder.status, originalOrder.status);
+            assert.deepEqual(restoredOrder.pricing, originalOrder.pricing);
+            const restoredPermit = await own("post", getIntent, {}, 200);
+            assert.deepEqual(await own("get", restoredPermit.path, undefined, 200), replacement);
+            await other("post", getIntent, {}, 404);
+            await other("get", restoredPermit.path, undefined, 404);
+          } finally {
+            Object.assign(store, originalMethods);
+          }
+        },
+      });
+      t.diagnostic(`Restored migration ${version}, the paid visa case, its encrypted document, and download permissions.`);
+    }
   } finally {
     await browser.close();
   }

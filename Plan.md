@@ -549,6 +549,8 @@ Record the staging web URL, deployed revision, test date, and reviewer with the 
 | Visa and recovery | Deployed scanner accepts a clean synthetic upload and rejects a scanner test file, scanner outage blocks uploads, documents stay private, and an isolated restore recovers a paid case and its encrypted document | Pending |
 | Policies and fulfillment | Published approved policies, verified support and grievance contacts, before-payment disclosures, and staff ownership for requests requiring review | Pending |
 
+On 3 December 2026, the configured Razorpay Test Mode credentials authenticated to the orders API. Verification and password reset emails reached the local SMTP inbox, and both links worked. The local visa test used a ClamAV protocol simulator to verify clean uploads and rejection on malware or scanner error. A local PostgreSQL backup restored through migration 27 into an isolated database alongside a copy of the encrypted document snapshot. The case and payment records were recovered, the owner downloaded the restored document byte-for-byte, and a different student was denied access. The staging deployment and provider checks are pending.
+
 ### Phase 2 Web Marketplace and Full Web Release
 
 Build these groups in order once Phase 1 is accepted. Each group needs its published catalog, customer workflow, staff fulfillment and support, and checkout or refund tests where applicable.

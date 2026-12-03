@@ -444,6 +444,8 @@ Publish all seven learning modules from `/admin/courses`, including Talent Hunt 
 
 For the staging restore, take a matching database backup and private document snapshot while test writes are paused, or use a coordinated point-in-time backup. Restore both into isolated targets and configure the matching visa storage key through the secret store. Open the restored paid case, download its synthetic document as an authorized user, and confirm that a different student cannot access it. Record the backup reference and result in the [staging acceptance record](Plan.md#phase-1-staging-acceptance-record).
 
+To rehearse locally, run the [Education Visa browser test](tests/e2e/education-visa.test.mjs) with `TIG_E2E_VISA_RESTORE=1` and a loopback `TEST_DATABASE_URL` whose user can create databases. Put `pg_dump` and `pg_restore` on `PATH` or set `TIG_PG_BIN` to their directory. The test uses synthetic case data, restores the fixture into a temporary database and document directory, verifies recovery through the API, and removes the restore targets.
+
 The 18 local browser journeys use simulated payments and scanning where needed. Phase 1 requires staging evidence for hosted Razorpay, the deployed scanner and restore, and the approved policies, courses, and listings before release sign-off.
 
 ## Developer workflow

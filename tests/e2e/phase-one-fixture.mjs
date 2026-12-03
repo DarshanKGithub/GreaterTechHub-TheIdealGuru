@@ -136,10 +136,11 @@ export async function setup(t, visaDocuments) {
       .then((response) => response.ok).catch(() => false);
   }, "Next.js and the API proxy");
 
-  async function verificationLink(email) {
-    return until(() => messages.find((message) => message.includes(`To: ${email}`))
-      ?.replace(/=\r\n/g, "").replace(/=3D/g, "=").match(/http:\/\/localhost:\d+\/verify-email#token=[\w-]+/)?.[0],
-    "verification email");
+  async function accountEmailLink(email, route) {
+    const linkPattern = new RegExp(`http://localhost:\\d+/${route}#token=[\\w-]+`);
+    return until(() => messages.filter((message) => message.includes(`To: ${email}`))
+      .map((message) => message.replace(/=\r\n/g, "").replace(/=3D/g, "=").match(linkPattern)?.[0])
+      .find(Boolean), `${route} email`);
   }
 
   async function staffAccount(email, password) {
@@ -165,5 +166,9 @@ export async function setup(t, visaDocuments) {
     return id;
   }
 
-  return { origin, sql, gateway, exams, verificationLink, staffAccount, legacyCourseDraft };
+  return {
+    origin, sql, gateway, exams, staffAccount, legacyCourseDraft,
+    verificationLink: (email) => accountEmailLink(email, "verify-email"),
+    passwordResetLink: (email) => accountEmailLink(email, "reset-password"),
+  };
 }
