@@ -7,6 +7,7 @@ import { settleInternship } from "../internships/applications.js";
 import { revokeRefundedJobResumes } from "../job-applications/applications.js";
 import { settleStudyAbroad } from "../study-abroad/cases.js";
 import { settleVisaCase } from "../education-visa/cases.js";
+import { settleServiceRequest } from "../services/requests.js";
 import { notify } from "../notifications/service.js";
 import type { OrderRecord, PayableOrder } from "./models.js";
 import { gatewayMismatch, orderMatches, paymentMatches, requireMode } from "./orders.js";
@@ -31,6 +32,7 @@ const lateRefundReasons = {
   internship: "Payment arrived after the internship application was withdrawn.",
   study_abroad: "Payment arrived after the admission case was cancelled.",
   education_visa: "Payment arrived after the visa case was cancelled or the quote expired or was superseded.",
+  service: "Payment arrived after the service reservation was cancelled or expired.",
 } as const;
 
 export function belongsToOrder(order: PayableOrder, payment: GatewayPayment) {
@@ -92,11 +94,12 @@ export async function applyCapture(order: PayableOrder, payment: GatewayPayment,
     if (!refunded && !order.receipt) {
       await notify(sql, order.userId, "membership", order.mode === "test" ? "Test membership activated" : "Membership activated");
     }
-  } else if (order.kind === "booking" || order.kind === "internship" || order.kind === "study_abroad" || order.kind === "education_visa") {
+  } else if (order.kind === "booking" || order.kind === "internship" || order.kind === "study_abroad" || order.kind === "education_visa" || order.kind === "service") {
     const outcome = order.kind === "booking" ? await settleBooking(sql, order.bookingId, refunded)
       : order.kind === "internship" ? await settleInternship(sql, order.internshipApplicationId, refunded)
         : order.kind === "study_abroad" ? await settleStudyAbroad(sql, order.studyAbroadCaseId, refunded)
-          : await settleVisaCase(sql, order.educationVisaQuoteId, refunded);
+          : order.kind === "education_visa" ? await settleVisaCase(sql, order.educationVisaQuoteId, refunded)
+            : await settleServiceRequest(sql, order.serviceRequestId, refunded);
     if (outcome === "refund_pending") {
       status = "refund_pending";
       if (!order.refundRequest) {

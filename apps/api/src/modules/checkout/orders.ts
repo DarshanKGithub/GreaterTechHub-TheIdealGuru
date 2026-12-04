@@ -8,6 +8,7 @@ import { requireBookingHold } from "../counselling/bookings.js";
 import { requireInternshipPayment } from "../internships/applications.js";
 import { requireStudyAbroadPayment } from "../study-abroad/cases.js";
 import { requireVisaPayment } from "../education-visa/cases.js";
+import { requireServiceHold } from "../services/requests.js";
 import type { MembershipRow, OrderRecord, PayableOrder, QuoteRow } from "./models.js";
 import { gatewayUnavailable, type CheckoutOptions, type GatewayOrder, type GatewayPayment } from "./razorpay.js";
 
@@ -152,6 +153,7 @@ export async function preparePayment(order: PayableOrder, config: CheckoutOption
   if (order.kind === "internship") await requireInternshipPayment(order.internshipApplicationId);
   if (order.kind === "study_abroad") await requireStudyAbroadPayment(order.studyAbroadCaseId);
   if (order.kind === "education_visa") await requireVisaPayment(order.educationVisaQuoteId);
+  if (order.kind === "service") await requireServiceHold(order.serviceRequestId);
   if (order.kind === "job_package") {
     const [offer] = await db()`SELECT _id FROM job_packages WHERE _id = ${order.jobPackageId} AND status = 'published'`;
     if (!offer) throw new HttpError(409, "JOB_PACKAGE_UNAVAILABLE", "This package is no longer accepting payments.");
@@ -183,7 +185,7 @@ export async function requestRefund(order: OrderRecord, reason: string) {
 }
 
 export async function reviewOrders() {
-  const orders = await db()<PayableOrder[]>`SELECT * FROM orders WHERE kind IN ('membership', 'booking', 'internship', 'job_package', 'study_abroad', 'education_visa')
+  const orders = await db()<PayableOrder[]>`SELECT * FROM orders WHERE kind IN ('membership', 'booking', 'internship', 'job_package', 'study_abroad', 'education_visa', 'service')
     AND (status = 'refund_pending' OR dispute_status IS NOT NULL)
     ORDER BY updated_at DESC LIMIT 30`;
   return orders.map((order) => ({

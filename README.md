@@ -284,28 +284,39 @@ The paths below are browser entry points in the repository. Learning modules sha
 |---:|---|---|---|
 | 1 | English Language | Implemented | `/learning` |
 | 2 | Career Counselling | Implemented | `/career-counselling` |
-| 3 | Medical Counselling | Planned | |
+| 3 | Medical Counselling | Implemented | `/services/medical-counselling` |
 | 4 | Schooling | Implemented | `/learning` |
 | 5 | College Programs | Implemented | `/learning` |
-| 6 | Events | Planned | |
+| 6 | Events | Implemented | `/services/events` |
 | 7 | Competitive Coaching | Implemented | `/learning` |
 | 8 | Certified Courses | Implemented | `/learning` |
-| 9 | Yoga and Meditation | Planned | |
+| 9 | Yoga and Meditation | Implemented | `/services/yoga-and-meditation` |
 | 10 | Talent Hunt | Implemented | `/learning` |
-| 11 | Healing and Mental Health | Planned | |
+| 11 | Healing and Mental Health | Implemented | `/services/healing-and-mental-health` |
 | 12 | Internships | Implemented | `/internships` |
 | 13 | Job Applications | Implemented | `/job-applications` |
 | 14 | Job Information | Implemented | `/job-information` |
 | 15 | Study Abroad | Implemented | `/study-abroad` |
 | 16 | Education Visa | Implemented | `/education-visa` |
 | 17 | Study in India | Implemented | `/study-in-india` |
-| 18 | Travel | Planned | |
-| 19 | Hotels | Planned | |
-| 20 | Bank Loans | Planned | |
-| 21 | Hospitals | Planned | |
+| 18 | Travel | Implemented | `/services/travel` |
+| 19 | Hotels | Implemented | `/services/hotels` |
+| 20 | Bank Loans | Staff-managed referrals | `/services/bank-loans` |
+| 21 | Hospital Membership | Implemented | `/services/hospitals` |
 | 22 | Foreign Languages | Implemented | `/learning` |
-| 23 | Product Selling | Planned | |
-| 24 | Offers | Planned | |
+| 23 | iPhone Store | Implemented | `/services/product-selling` |
+| 24 | Offers | Implemented for these service catalogs | `/services/offers` |
+
+## Service management
+
+Super Admins publish listings, manage requests and configure promotions from **Super Admin → Service management**. Customers browse the service catalog at `/services`, review quotes, pay through Razorpay, and follow their requests at `/services/my`. Publish real listings after verifying provider arrangements and confirming any staff-entered fees. The app starts with an empty catalog.
+
+- Event reservations include a ₹200 service charge per ticket. Payment issues an owner-only QR ticket and code. Staff use the code to record check-in. Homepage event announcements continue to be managed under **Homepage events**.
+- Medical and mental-health bookings use verified providers and consent. Staff schedule sessions and record attendance for paid wellness memberships. Provider links are shared with paid customers.
+- Travel and hotel requests use staff-confirmed quotes with separate partner costs and fees. The lender receiving a loan referral collects any documents through its secure portal and makes the loan decision.
+- Hospital membership runs for a year. Staff verify the customer's membership code and use the treatment invoice reference to record the 10% benefit once.
+- iPhone stock is reserved while payment is pending. The cart checks out each SKU separately. Staff record shipping and approve returns for finance review.
+- A published offer can apply one discount to the base price of an eligible service order. Expiry, total redemption limits, and one redemption per account are enforced. Captured payments and refunds use the existing signed Razorpay settlement and finance review flow.
 
 ## Career Counselling
 

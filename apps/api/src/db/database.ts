@@ -24,6 +24,7 @@ import { mfaSchema, privilegedEnrollmentSchema } from "./mfa-schema.js";
 import { notificationPreferenceSchema } from "./notification-preference-schema.js";
 import { contentSchema, homepageEventsSchema } from "./content-schema.js";
 import { sessionScheduleSchema } from "./session-schedule-schema.js";
+import { servicesSchema } from "./services-schema.js";
 
 let pool: Sql | undefined;
 
@@ -77,6 +78,7 @@ async function applyMigrations(connection: Sql) {
       sessionScheduleSchema,
       registrationDetailsSchema,
       homepageEventsSchema,
+      servicesSchema,
     ];
     const applied = new Set((await sql<{ version: number }[]>`SELECT version FROM schema_migrations`).map(({ version }) => version));
     for (const [index, migration] of migrations.entries()) {

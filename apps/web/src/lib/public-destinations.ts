@@ -32,6 +32,8 @@ export const publicDestinations = [
       ["Study in India", "/study-in-india"],
       ["Study abroad", "/study-abroad"],
       ["Education visa", "/education-visa"],
+      ["More services", "/services"],
+      ["Offers", "/services/offers"],
     ],
   },
 ] as const;

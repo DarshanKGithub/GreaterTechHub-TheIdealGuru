@@ -67,6 +67,7 @@ export const reportServices = {
   job_package: "Job application packages",
   study_abroad: "Admissions guidance",
   education_visa: "Education visa",
+  service: "Bookings and store",
 } as const;
 
 export type ReportService = keyof typeof reportServices;

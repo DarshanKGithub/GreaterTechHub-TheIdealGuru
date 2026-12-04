@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import type { ServiceOffering, ServiceOfferingDraft, ServiceOrder, ServiceRequest } from "@tig/contracts";
 import postgres from "postgres";
 import { Secret, TOTP } from "otpauth";
 import request, { type Response, type Test } from "supertest";
@@ -997,4 +998,125 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     expect(second.accounts.length).toBeGreaterThan(0);
     expect(new Set([...first.accounts, ...second.accounts].map(({ id }) => id)).size).toBe(25 + second.accounts.length);
   });
+
+  it("publishes the new service catalogs and settles quotes, tickets, benefits, attendance, and product returns", async () => {
+    const adminEmail = "services-admin@example.test";
+    const admin = await register(adminEmail);
+    const totp = await enroll(admin);
+    await bootstrapSuperAdmin(adminEmail);
+    await admin.send("post", "/auth/login", 200, { ...identity, email: adminEmail, password });
+    await admin.send("post", "/auth/mfa/verify", 200, { code: totp.generate() });
+    const member = await register("services-member@example.test");
+    const other = await register("services-other@example.test");
+    const adminPath = "/admin/services";
+    const mine = "/me/services";
+    const partner = { partner: "Fixture partner", partnerVerified: true };
+    const startsAt = "2099-03-10T10:00:00+05:30";
+    const draft = { title: "Fixture listing", description: "Fixture scheduling and checkout." };
+    const examples = [
+      { kind: "events", option: "ticket", basePaise: 50_000, startsAt, capacity: 2, location: "Test hall" },
+      { ...partner, kind: "medical-counselling", option: "personal", startsAt, capacity: 1, location: "Fixture clinic" },
+      { kind: "yoga-and-meditation", option: "short" },
+      { ...partner, kind: "healing-and-mental-health", option: "custom", durationDays: 60 },
+      { ...partner, kind: "travel", option: "car" },
+      { ...partner, kind: "hotels", option: "stay", location: "Delhi" },
+      { ...partner, kind: "bank-loans", option: "referral", partnerUrl: "https://lender.example.test/portal" },
+      { ...partner, kind: "hospitals", option: "annual" },
+      { kind: "product-selling", option: "iphone", basePaise: 8_000_000, capacity: 1, sku: "IPHONE-FIXTURE" },
+    ] satisfies Omit<ServiceOfferingDraft, "title" | "description">[];
+    await member.send("post", `${adminPath}/catalog`, 403, { ...draft, ...examples[0] });
+    await admin.send("post", `${adminPath}/catalog`, 400, { ...draft, ...examples[1], partnerVerified: false });
+    const listings = new Map<string, ServiceOffering>();
+    for (const example of examples) {
+      const created = (await admin.send("post", `${adminPath}/catalog`, 201, { ...draft, ...example, title: example.kind })).body.data as ServiceOffering;
+      expect((await member.send("get", `/services/catalog/${example.kind}`, 200)).body.data).toEqual([]);
+      await admin.send("patch", `${adminPath}/catalog/${created.id}`, 200, { status: "published" });
+      const publicListing = (await member.send("get", `/services/catalog/${example.kind}/${created.id}`, 200)).body.data;
+      expect(publicListing).toMatchObject({ id: created.id, title: example.kind });
+      expect(publicListing).not.toHaveProperty("partnerUrl");
+      listings.set(example.kind, created);
+    }
+    const promo = (await admin.send("post", `${adminPath}/promotions`, 201, {
+      kind: "events", code: "EVENT10", title: "Event saving", description: "Save on admission", percent: 10, maxUses: 1, expiresAt: startsAt,
+    })).body.data;
+    await admin.send("patch", `${adminPath}/promotions/${promo.id}`, 200, { status: "published" });
+    expect((await member.send("get", "/services/promotions", 200)).body.data).toMatchObject([{ code: "EVENT10" }]);
+
+    async function requestFor(kind: string, extra: object = {}, client = member) {
+      return (await client.send("post", mine, 201, {
+        offeringId: listings.get(kind)!.id, quantity: 1, consent: true, ...extra,
+      })).body.data as ServiceRequest;
+    }
+
+    async function startOrder(item: ServiceRequest, code?: string) {
+      return (await member.send("post", `${mine}/${item.id}/accept`, 200, { revision: item.quote!.revision, code })).body.data.orderId as string;
+    }
+
+    async function capture(orderId: string, event: string) {
+      const payment = (await member.send("post", `/service-orders/${orderId}/payment`, 200)).body.data;
+      await sendWebhook(event, "payment.captured", gateway.capture(payment.orderId)).expect(204);
+      return (await member.send("get", `/service-orders/${orderId}`, 200)).body.data as ServiceOrder;
+    }
+
+    const tickets = await requestFor("events", { quantity: 2 });
+    const otherTicket = await requestFor("events", {}, other);
+    const ticketOrder = await startOrder(tickets, "EVENT10");
+    await other.send("get", `/service-orders/${ticketOrder}`, 404);
+    await other.send("post", `${mine}/${otherTicket.id}/accept`, 409, { revision: 1 });
+    const paidTickets = await capture(ticketOrder, "paid-service-event");
+    expect(paidTickets.pricing).toMatchObject({ basePaise: 100_000, feePaise: 40_000, discountPaise: 10_000, totalPaise: 130_000 });
+    expect(paidTickets.serviceRequest.status).toBe("active");
+    await member.send("get", `${mine}/${tickets.id}/ticket`, 200);
+    await other.send("get", `${mine}/${tickets.id}/ticket`, 404);
+    await admin.send("post", `${adminPath}/check-in`, 200, { code: paidTickets.serviceRequest.code });
+    await admin.send("post", `${adminPath}/check-in`, 409, { code: paidTickets.serviceRequest.code });
+
+    const medical = listings.get("medical-counselling")!;
+    await member.send("post", mine, 400, { offeringId: medical.id, quantity: 1, consent: false });
+    const medicalRequest = await requestFor("medical-counselling");
+    const paidMedical = await capture(await startOrder(medicalRequest), "paid-service-medical");
+    expect(paidMedical.pricing.totalPaise).toBe(100_000);
+    await member.send("post", `${mine}/${medicalRequest.id}/cancel`, 200, {});
+    expect((await member.send("get", `/service-orders/${paidMedical.id}`, 200)).body.data.status).toBe("refund_pending");
+
+    const yoga = await requestFor("yoga-and-meditation");
+    const paidYoga = await capture(await startOrder(yoga), "paid-service-yoga");
+    expect(paidYoga.pricing.totalPaise).toBe(1_000_000);
+    expect(paidYoga.serviceRequest.validUntil).toBeDefined();
+    const sessionId = newId();
+    await db()`INSERT INTO service_sessions (_id, offering_id, starts_at, location) VALUES (${sessionId}, ${yoga.offeringId}, now(), 'Fixture studio')`;
+    await admin.send("patch", `${adminPath}/requests/${yoga.id}`, 204, { action: "attendance", sessionId });
+    const healing = await requestFor("healing-and-mental-health");
+    expect((await capture(await startOrder(healing), "paid-service-healing")).pricing.totalPaise).toBe(650_000);
+
+    for (const [kind, extra, total] of [
+      ["travel", { from: "Delhi", destination: "Jaipur", startsOn: "2099-04-01", guests: 2 }, 130_000],
+      ["hotels", { startsOn: "2099-04-01", endsOn: "2099-04-03", guests: 2 }, 130_000],
+      ["bank-loans", {}, 530_000],
+    ] as const) {
+      const enquiry = await requestFor(kind, extra);
+      expect(enquiry.status).toBe("requested");
+      await member.send("post", `${mine}/${enquiry.id}/accept`, 409, { revision: 1 });
+      const quote = { partnerPaise: 25_000, feePaise: 5_000, note: "Fixture partner confirmed availability." };
+      await admin.send("put", `${adminPath}/requests/${enquiry.id}/quote`, 200, quote);
+      const latest = (await admin.send("put", `${adminPath}/requests/${enquiry.id}/quote`, 200, quote)).body.data as ServiceRequest;
+      await member.send("post", `${mine}/${enquiry.id}/accept`, 409, { revision: 1 });
+      const paid = await capture(await startOrder(latest), `paid-service-${kind}`);
+      expect(paid.pricing.totalPaise).toBe(total);
+      if (kind === "bank-loans") expect(paid.serviceRequest.partnerUrl).toBe("https://lender.example.test/portal");
+    }
+    const hospital = await requestFor("hospitals");
+    const paidHospital = await capture(await startOrder(hospital), "paid-service-hospital");
+    const claim = { action: "hospital-benefit", code: paidHospital.serviceRequest.code, reference: "test-invoice", eligiblePaise: 200_000 };
+    expect((await admin.send("patch", `${adminPath}/requests/${hospital.id}`, 200, claim)).body.data.discountPaise).toBe(20_000);
+    await admin.send("patch", `${adminPath}/requests/${hospital.id}`, 409, claim);
+
+    const product = await requestFor("product-selling", { shippingAddress: "10 Example Street" });
+    const productOrder = await capture(await startOrder(product), "paid-service-iphone");
+    expect(productOrder.pricing.totalPaise).toBe(8_000_000);
+    await admin.send("patch", `${adminPath}/requests/${product.id}`, 200, { action: "ship", tracking: "test-tracking" });
+    expect((await member.send("post", `${mine}/${product.id}/cancel`, 200, {})).body.data.status).toBe("return_requested");
+    await admin.send("patch", `${adminPath}/requests/${product.id}`, 200, { action: "cancel" });
+    expect((await member.send("get", `/service-orders/${productOrder.id}`, 200)).body.data.status).toBe("refund_pending");
+  }, 20_000);
 });

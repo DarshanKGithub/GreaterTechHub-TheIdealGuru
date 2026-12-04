@@ -1,4 +1,4 @@
-import type { CheckoutPricing, CounsellingPricing, CoursePricing, InternshipPricing, JobPackagePricing, MembershipOrder,
+import type { CheckoutPricing, CounsellingPricing, CoursePricing, InternshipPricing, JobPackagePricing, MembershipOrder, ServicePricing,
   StudyAbroadPricing, VisaPricing } from "@tig/contracts";
 
 type Mode = MembershipOrder["mode"];
@@ -41,9 +41,10 @@ export type StudyAbroadOrderRecord = PaymentRecord & {
 };
 
 export type VisaOrderRecord = PaymentRecord & { kind: "education_visa"; educationVisaQuoteId: string; pricing: VisaPricing };
+export type ServiceOrderRecord = PaymentRecord & { kind: "service"; serviceRequestId: string; pricing: ServicePricing };
 
 export type PayableOrder = OrderRecord | CourseOrderRecord | BookingOrderRecord | InternshipOrderRecord | JobPackageOrderRecord |
-  StudyAbroadOrderRecord | VisaOrderRecord;
+  StudyAbroadOrderRecord | VisaOrderRecord | ServiceOrderRecord;
 
 export type MembershipRow = {
   _id: string; orderId: string; mode: Mode; pricing: CheckoutPricing;

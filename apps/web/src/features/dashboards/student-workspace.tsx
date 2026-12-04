@@ -19,6 +19,7 @@ const groups: NavigationGroup[] = [
   ] },
   { label: "Membership & Documents", links: [
     ["Membership", "/dashboard/membership"], ["Orders and receipts", "/membership/orders"], ["Resume Builder", "/resumes"],
+    ["My service requests", "/services/my"],
   ] },
 ];
 

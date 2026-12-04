@@ -103,7 +103,7 @@ Prices below are INR. TBD means the Word plan leaves a decision open. **Implemen
 
 **Phase:** 2. **Pricing:** Personal 1000; group TBD.
 
-**Status:** Planned.
+**Status:** Implemented with consent, verified provider listings, scheduled personal and group bookings, and paid access to private provider links. Staff enter the group fee.
 
 **Requirements:** Verified clinicians, consent, confidential appointments.
 
@@ -145,7 +145,7 @@ Prices below are INR. TBD means the Word plan leaves a decision open. **Implemen
 
 **Phase:** 2. **Pricing:** Ticket + 200.
 
-**Status:** Planned.
+**Status:** Implemented with published listings, capacity reservations, checkout, private QR tickets, staff check-in and refund review. The checkout adds ₹200 per ticket.
 
 **Requirements:** Event catalog, capacity, checkout, QR ticket and cancellation.
 
@@ -187,7 +187,7 @@ Prices below are INR. TBD means the Word plan leaves a decision open. **Implemen
 
 **Phase:** 2. **Pricing:** 365 days 15000; 6 months 12000; 3 months 11000; 45 days 10000.
 
-**Status:** Planned.
+**Status:** Implemented with the four priced durations, published schedules, paid enrollment and staff-recorded attendance.
 
 **Requirements:** Schedules, attendance, enrollment.
 
@@ -224,7 +224,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** 30 days 4500; 3 months 5500; unspecified duration 6500.
 
-**Status:** Planned.
+**Status:** Implemented with consent, verified provider listings, paid packages and staff-recorded attendance. Staff enter the approved duration for the ₹6,500 package.
 
 **Requirements:** Qualified professionals, confidential bookings, crisis escalation.
 
@@ -322,7 +322,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** 1000 + service charges.
 
-**Status:** Planned.
+**Status:** Implemented with the four vehicle options, itinerary requests, partner-confirmed quotes, checkout and staff fulfillment.
 
 **Requirements:** Car, traveller, bus, bike; itinerary, partner quote and booking.
 
@@ -336,7 +336,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** 1000 + service charges.
 
-**Status:** Planned.
+**Status:** Implemented with city-based listings, stay details, partner-confirmed quotes, checkout and staff fulfillment.
 
 **Requirements:** City, dates, guests, partner quote and confirmation.
 
@@ -350,7 +350,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** 5000 + platform fee.
 
-**Status:** Planned.
+**Status:** Implemented as consent-based paid referrals. Customers submit documents through the lender’s verified HTTPS portal and the lender makes the decision.
 
 **Requirements:** Authorized lender referrals, consent, secure documents, fee disclosure.
 
@@ -364,7 +364,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** 15000/year; 10% treatment discount.
 
-**Status:** Planned.
+**Status:** Implemented with verified partners, an annual membership code and staff recording of the 10% benefit against an eligible treatment invoice.
 
 **Requirements:** Partner hospitals, membership verification, eligible treatment redemption.
 
@@ -392,7 +392,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** Product-dependent.
 
-**Status:** Planned. The Word plan names iPhone sales. Pricing and fulfillment remain open.
+**Status:** Implemented with SKU inventory, a cart with per-SKU checkout, shipping tracking and staff-approved return requests.
 
 **Requirements:** iPhones initially; SKU, inventory, cart, checkout, shipping and returns.
 
@@ -406,7 +406,7 @@ Equal scores share a rank. An uncontested top-three rank shows the scheduled amo
 
 **Phase:** 2. **Pricing:** Admin-configured.
 
-**Status:** Planned. The Word plan calls for an Offers section. Coupon rules are a proposed implementation and need product approval.
+**Status:** Implemented with service-specific percent-off codes, expiry and redemption caps. Each eligible order can use one code.
 
 **Proposed requirements:** Coupon eligibility, expiry, caps, stacking and redemption.
 

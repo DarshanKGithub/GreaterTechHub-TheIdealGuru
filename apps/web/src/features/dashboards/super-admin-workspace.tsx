@@ -12,6 +12,7 @@ const groups: NavigationGroup[] = [
     ["Platform reporting", `${root}/reporting`],
     ["Content management", `${root}/content`],
     ["Homepage events", `${root}/events`],
+    ["Service management", `${root}/services`],
     ["Payment review", "/finance/payment-review"],
     ["Support queue", "/admin/support"],
   ] },

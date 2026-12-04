@@ -16,16 +16,16 @@ The product brief requires MongoDB. The existing authentication, settlement, enr
 - Added per-account in-app preferences for future support and membership notifications, and private resume duplication.
 - Added Super Admin draft, publish, and unpublish workflows for homepage announcements.
 - Added assigned-class scheduling, rescheduling, and cancellation with HTTPS meeting links. Students can view their own class schedule, and both role dashboards surface upcoming sessions.
+- Added staff-managed service listings, requests and Razorpay checkout for event tickets, medical counselling, yoga, mental wellness, travel, hotels, lender referrals, hospital membership and iPhone orders. Super Admins can publish service-specific offers.
 - Resolved the merge markers in the README and added the workflow setup, API contracts, database migration notes and operational documentation.
 
 ## Remaining implementation
 
 | Area | Resume from |
 | --- | --- |
-| Shared catalog and booking | Define service offering, provider, availability, booking and history contracts. Reuse existing capacity and settlement checks. Implement Events publishing, ticket inventory, digital tickets, check-in, cancellation and refunds alongside Yoga schedules, subscriptions and attendance. |
-| Travel and Hotels | Implement requests, provider assignment and fee-snapshot quotations with confirmation, cancellation and payment settlement. Keep demonstration inventory separate from partner availability. |
-| Marketplace and Offers | Implement the iPhone catalog, variants, inventory, cart, wishlist, shipping and fulfillment. Add versioned promotion rules, stacking checks, atomic redemption and returns and refunds. |
-| Medical Counselling, Healing and Mental Health, Bank Loans, and Hospital Membership | Add verified providers and access, consent and retention controls. Implement medical appointments, wellness sessions and subscriptions, education-loan enquiries and partner assignment, and hospital membership benefits and renewal. |
+| Service rollout | Publish approved offerings and verified provider arrangements. Confirm service fees and customer-facing fulfillment and refund terms. |
+| Provider integrations | Staff arrange medical and wellness services, confirm travel and hotel availability, record hospital benefits and handle shipping and returns. Lenders receive documents in their own secure portals. |
+| Marketplace and Offers | Each iPhone SKU checks out separately. Promotions support one code per order and apply to the new service catalogs. Wishlist, combined-SKU checkout and cross-catalog promotions remain open. |
 | Existing modules and workspaces | Complete the remaining student, teacher and administrator tools and analytics. Add remaining SEO and public pages, resume version history, exam reattempt controls, and remaining membership operations. |
 | Operational tooling | Add remaining notification sources, content editing beyond homepage announcements, reports beyond checkout and membership, audit review, guardian consent, account suspension, authorized MFA reset and other sensitive-action reauthentication. |
 | Demo and financial operations | Add first-class demo checkout for success, pending, failure and refund, provision separate demo credentials and data, and verify the full synthetic data volumes. Complete invoice and refund management and reconciliation across services. |

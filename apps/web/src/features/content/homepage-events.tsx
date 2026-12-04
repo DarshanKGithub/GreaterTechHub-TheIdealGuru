@@ -2,6 +2,7 @@
 
 import type { PublishedEvent } from "@tig/contracts";
 import { useEffect, useState } from "react";
+import Link from "@/components/site-link";
 import { publicGet } from "@/lib/auth-api";
 
 const calendarDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "UTC" });
@@ -19,6 +20,7 @@ export function HomepageEvents({ className }: { className: string }) {
 
   return <section id="events" className={className} aria-labelledby="homepage-events">
     <h2 id="homepage-events">Upcoming events</h2>
+    <Link className="site-link mt-3 inline-block font-semibold text-brand-800 underline" href="/services/events">Browse event tickets</Link>
     {failed && <p className="mt-3">Events are temporarily unavailable.</p>}
     {items?.length === 0 && <p className="mt-3">No upcoming events are scheduled.</p>}
     {Boolean(items?.length) && <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
