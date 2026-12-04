@@ -49,14 +49,14 @@
 .secondary:hover { background: #26463b; }
 
 .section { margin-top: clamp(44px, 6.5vw, 91px); }
+.serviceHeading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 20px; }
 .pathways, .featured { display: grid; gap: clamp(10px, 1.6vw, 21px); margin-top: 22px; }
 .pathways { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pathway { display: flex; flex-direction: column; padding: clamp(19px, 2.5vw, 33px); border-radius: 13px; background: #e9efdf; }
-.pathway:nth-child(2) { background: #f0ebdb; }
-.pathway:nth-child(3) { background: #e5eee9; }
+.pathway:nth-child(3n + 2) { background: #f0ebdb; }
+.pathway:nth-child(3n) { background: #e5eee9; }
 .pathway h3 { font-family: Georgia, Cambria, serif; font-size: 1.57rem; font-weight: 500; }
-.pathway p { margin-block: 8px 17px; min-height: 3em; line-height: 1.5; color: var(--muted); }
-.pathway ul { margin-top: auto; }
+.pathway ul { margin-top: 12px; }
 .pathway a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 43px; padding-block: 5px; border-top: 1px solid #14342b33; font-weight: 680; font-size: .92rem; }
 .pathway a:hover, .inline:hover { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -123,7 +123,6 @@
   .heroImage img { object-position: 50% 61%; }
   .home h1 { font-size: clamp(2.75rem, 9vw, 4.5rem); }
   .pathways, .membership, .talent, .faq { grid-template-columns: 1fr; }
-  .pathway p { min-height: auto; }
   .talentPhoto { min-height: 0; aspect-ratio: 1.9; }
 }
 @media (max-width: 410px) {

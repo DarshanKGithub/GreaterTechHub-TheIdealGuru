@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  eventServiceFeePaise, hospitalDiscountPercent, serviceDefinition, serviceKinds,
+  eventServiceFeePaise, hospitalDiscountPercent, serviceDefinition,
   type ServiceKind, type ServiceOffer, type ServiceOffering, type ServiceOrder, type ServiceRequest, type ServiceSession,
 } from "@tig/contracts";
 import Image from "next/image";
@@ -12,6 +12,7 @@ import Link from "@/components/site-link";
 import { WorkspaceState } from "@/components/workspace-state";
 import { useRazorpayOrder } from "@/features/payments/use-razorpay-order";
 import { accountGet, accountMutation, ApiRequestError, errorMessage, publicGet } from "@/lib/auth-api";
+import { publicServiceGroups } from "@/lib/public-destinations";
 import { AddToCart } from "./cart";
 
 export const serviceMoney = (paise: number) => (paise / 100).toLocaleString("en-IN", { currency: "INR", style: "currency", maximumFractionDigits: 2 });
@@ -50,12 +51,15 @@ function ServiceLinks() {
 
 export function ServicesDirectory() {
   return <AccountShell title="Services" wide>
-    <ServiceLinks />
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {serviceKinds.map((kind) => <li key={kind} className={servicePanelClass}>
-        <Link className={linkClass} href={`/services/${kind}`}>{serviceDefinition(kind).title}</Link>
-      </li>)}
-    </ul>
+    <Link className={linkClass} href="/services/my">My service requests</Link>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {publicServiceGroups.map(({ label, links }) => <section className={servicePanelClass} key={label}>
+        <h2 className="text-lg font-semibold">{label}</h2>
+        <ul>{links.map(([name, href]) => <li key={href}>
+          <Link className={`${linkClass} inline-flex min-h-11 items-center`} href={href}>{name}</Link>
+        </li>)}</ul>
+      </section>)}
+    </div>
   </AccountShell>;
 }
 

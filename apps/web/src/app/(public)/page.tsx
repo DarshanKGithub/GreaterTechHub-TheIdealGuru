@@ -4,7 +4,7 @@ import Link from "@/components/site-link";
 import { educationPhotography } from "@/components/education-photography";
 import { HomepageAnnouncements } from "@/features/content/homepage-announcements";
 import { HomepageEvents } from "@/features/content/homepage-events";
-import { publicDestinations } from "@/lib/public-destinations";
+import { publicServiceGroups } from "@/lib/public-destinations";
 import { FeaturedPrograms } from "./featured-programs";
 import styles from "./home.module.css";
 
@@ -45,14 +45,16 @@ export default function HomePage() {
       </section>
 
       <section className={`${styles.shell} ${styles.section}`} id="pathways" tabIndex={-1} aria-labelledby="pathways-title">
-        <h2 id="pathways-title">Find your next step</h2>
+        <div className={styles.serviceHeading}>
+          <h2 id="pathways-title">Explore our services</h2>
+          <Link href="/services" className={styles.inline}>View all services <span aria-hidden="true">↗</span></Link>
+        </div>
         <div className={styles.pathways}>
-          {publicDestinations.map(({ id, title, description, links }) => (
+          {publicServiceGroups.map(({ id, label, links }) => (
             <article className={styles.pathway} id={id} key={id}>
-              <h3>{title}</h3>
-              <p>{description}</p>
+              <h3>{label}</h3>
               <ul>
-                {links.slice(0, 3).map(([label, href]) => (
+                {links.map(([label, href]) => (
                   <li key={href}><Link href={href}>{label}<span aria-hidden="true">↗</span></Link></li>
                 ))}
               </ul>

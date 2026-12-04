@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "@/components/site-link";
-import { publicDestinations } from "@/lib/public-destinations";
+import { publicDestinations, publicServiceGroups } from "@/lib/public-destinations";
 import { BackButton } from "./page-back";
 import { SiteBrand } from "./site-brand";
 import styles from "./public-header.module.css";
@@ -82,6 +82,26 @@ function PublicNavigation({ isHome }: { isHome: boolean }) {
               </ul>
             </div>
           ))}
+          <div className={`${styles.group} ${styles.servicesGroup}`}>
+            <button type="button" className={styles.navLink} id="public-trigger-services"
+              aria-expanded={expanded === "services"} aria-controls="public-links-services"
+              onClick={() => setExpanded(expanded === "services" ? null : "services")}>
+              Services<span className={styles.chevron} aria-hidden="true" />
+            </button>
+            <div className={`${styles.dropdown} ${styles.servicesDropdown}`} id="public-links-services" hidden={expanded !== "services"}>
+              <Link href="/services" className={styles.allServices} onClick={closeMenu}>All services</Link>
+              <div className={styles.serviceColumns}>
+                {publicServiceGroups.map(({ label, links }) => (
+                  <div key={label}>
+                    <p className={styles.serviceLabel}>{label}</p>
+                    <ul aria-label={label}>
+                      {links.map(([name, href]) => <li key={href}><Link href={href} onClick={closeMenu}>{name}</Link></li>)}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
           <Link href="/#membership" className={styles.navLink} onClick={closeMenu}>Membership</Link>
         </nav>
         <div className={styles.actions}>

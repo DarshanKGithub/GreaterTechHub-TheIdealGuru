@@ -25,7 +25,7 @@ test("homepage shows published programs and supports accessible navigation on mo
     await legacyCourseDraft("Private course draft", 50000, ["Draft lesson."]);
     await sql`UPDATE learning_courses SET status = 'published' WHERE _id = ${publishedId}`;
 
-    for (const width of [390, 768, 1440]) {
+    for (const width of [390, 768, 1040, 1440]) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
       page.setDefaultTimeout(8000);
       await page.addInitScript(() => {
@@ -41,6 +41,9 @@ test("homepage shows published programs and supports accessible navigation on mo
       const nav = banner.getByRole("navigation", { name: "Main navigation" });
       const toggle = button(banner, "Open navigation menu");
       const main = page.getByRole("main");
+      const homeServices = main.getByRole("region", { name: "Explore our services" });
+      const servicePaths = await homeServices.getByRole("link").evaluateAll((items) => items.map((item) => item.getAttribute("href")).sort());
+      assert.equal(new Set(servicePaths).size, 25);
       assert.equal(await link(banner, "The Ideal Guru").getAttribute("href"), "/");
       assert.equal(await link(banner, "Sign in").getAttribute("href"), "/login");
       assert.equal(await link(banner, "Create an account").getAttribute("href"), "/register");
@@ -82,8 +85,19 @@ test("homepage shows published programs and supports accessible navigation on mo
         await link(nav, target).waitFor();
       }
       await checkAccessibility(page, `Open navigation at ${width}px`);
+      const services = button(nav, "Services");
+      await services.focus();
+      await page.keyboard.press("Enter");
+      const servicePanel = nav.locator("#public-links-services");
+      await link(servicePanel, "iPhone Store").waitFor();
+      assert.equal(await services.getAttribute("aria-expanded"), "true");
+      assert.deepEqual(await servicePanel.getByRole("link").evaluateAll((items) => items.map((item) => item.getAttribute("href")).sort()), servicePaths);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `Services menu fits ${width}px`);
+      await page.keyboard.press("Tab");
+      assert.equal(await link(servicePanel, "All services").evaluate((item) => document.activeElement === item), true);
+      await checkAccessibility(page, `Open Services menu at ${width}px`);
       if (width === 1440) {
-        const destinations = new Set();
+        const destinations = new Set(servicePaths.map((path) => `${origin}${path}`));
         for (const category of ["Learn", "Careers", "Student Services"]) {
           const trigger = button(nav, category);
           if (await trigger.getAttribute("aria-expanded") === "false") await trigger.click();
@@ -111,6 +125,11 @@ test("homepage shows published programs and supports accessible navigation on mo
       await page.goto(origin);
       await link(banner, "Create an account").click();
       await page.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
+      await page.goto(`${origin}/services`);
+      const directory = page.getByRole("main");
+      await directory.getByRole("heading", { name: "Services", exact: true }).waitFor();
+      const directoryLinks = await directory.getByRole("link").evaluateAll((items) => items.map((item) => item.getAttribute("href")).sort());
+      assert.deepEqual(directoryLinks, servicePaths.filter((path) => path !== "/services").concat("/services/my").sort());
       await page.close();
     }
   } finally {
