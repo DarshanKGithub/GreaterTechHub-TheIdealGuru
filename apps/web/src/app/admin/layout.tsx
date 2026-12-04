@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { PageBack } from "@/components/page-back";
+import { AdminPageBack } from "@/features/dashboards/super-admin-workspace";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <><PageBack />{children}</>;
+  return <><AdminPageBack />{children}</>;
 }

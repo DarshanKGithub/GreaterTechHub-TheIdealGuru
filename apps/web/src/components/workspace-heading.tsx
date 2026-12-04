@@ -7,9 +7,9 @@ export type WorkspaceIntro = {
   photo: keyof typeof educationPhotography;
 };
 
-export function WorkspaceHeading({ title, intro }: { title: string; intro?: WorkspaceIntro }) {
+export function WorkspaceHeading({ title, intro, compact }: { title: string; intro?: WorkspaceIntro; compact?: boolean }) {
   return (
-    <header className={styles.heading} data-photo={intro?.photo}>
+    <header className={styles.heading} data-photo={intro?.photo} data-compact={compact}>
       <div className={styles.headingCopy}>
         <h1>{title}</h1>
         {intro && <p>{intro.description}</p>}

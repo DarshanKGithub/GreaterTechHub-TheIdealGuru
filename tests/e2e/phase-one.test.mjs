@@ -176,7 +176,7 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     await member.waitForURL("**/membership/exam");
     await readApi(member, origin, "/admin/reports", 403);
     await member.goto(`${origin}/admin/super-admin`);
-    await member.getByText("Your role does not allow this action.", { exact: true }).waitFor();
+    await heading(member, "Access denied").waitFor();
     assert.equal(await member.getByLabel("Payment mode").count(), 0);
     await member.goto(`${origin}/admin`);
     await member.getByRole("alert").filter({ hasText: "Your role does not allow this action." }).waitFor();
@@ -323,11 +323,35 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     await link(operator, "Super Admin dashboard").click();
     await heading(operator, "Super Admin dashboard").waitFor();
     await heading(operator, "Payment totals").waitFor();
+    await checkWorkspaceNavigation(operator, "Super Admin", "Super Admin dashboard");
+    assert.equal(await link(operator, "Administration").getAttribute("aria-current"), null);
     await link(operator, "Roles and audit").waitFor();
     await button(operator, "Pause School exam intake").click();
+    const pauseDialog = operator.getByRole("dialog", { name: "Pause School exam intake?" });
+    await pauseDialog.getByText(/Existing attempts can continue/).waitFor();
+    await button(pauseDialog, "Cancel").click();
+    await button(operator, "Pause School exam intake").waitFor();
+    const intakePath = "**/api/v1/admin/super-admin/exam-intake/school";
+    await operator.route(intakePath, (route) => route.fulfill({
+      status: 503,
+      json: { error: { code: "DASHBOARD_UNAVAILABLE", message: "Exam intake is temporarily unavailable." } },
+    }), { times: 1 });
+    await button(operator, "Pause School exam intake").click();
+    await button(pauseDialog, "Confirm pause").click();
+    await operator.getByRole("alert").getByText("Exam intake is temporarily unavailable.").waitFor();
+    await button(operator, "Pause School exam intake").click();
+    await button(pauseDialog, "Confirm pause").click();
     await operator.getByText("School exam intake paused.", { exact: true }).waitFor();
+    await button(operator, "Pause College exam intake").waitFor();
+    await button(operator, "Pause College exam intake").click();
+    await button(operator.getByRole("dialog", { name: "Pause College exam intake?" }), "Confirm pause").click();
+    await operator.getByText("College exam intake paused.", { exact: true }).waitFor();
     await button(operator, "Open School exam intake").click();
+    await button(operator.getByRole("dialog", { name: "Open School exam intake?" }), "Confirm open").click();
     await operator.getByText("School exam intake opened.", { exact: true }).waitFor();
+    await button(operator, "Open College exam intake").click();
+    await button(operator.getByRole("dialog", { name: "Open College exam intake?" }), "Confirm open").click();
+    await operator.getByText("College exam intake opened.", { exact: true }).waitFor();
     await operator.getByText("Recent intake changes", { exact: true }).click();
     await operator.getByText(/School paused · QA Operator/).waitFor();
     await checkAccessibility(operator, "Super Admin dashboard");
@@ -335,6 +359,10 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     await heading(operator, "Platform reporting").waitFor();
     await operator.getByRole("heading", { name: "Checkout totals", exact: true }).waitFor();
     await operator.getByRole("row", { name: /^Membership/ }).getByText("₹1,250", { exact: true }).first().waitFor();
+    await operator.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await operator.evaluate(() => document.documentElement.scrollWidth) <= 390);
+    await checkAccessibility(operator, "Mobile platform reporting");
+    await operator.setViewportSize({ width: 1280, height: 900 });
     await checkAccessibility(operator, "Platform reporting");
     const exported = operator.waitForEvent("download");
     await button(operator, "Download service CSV").click();
@@ -343,6 +371,13 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     const csvChunks = [];
     for await (const chunk of await csv.createReadStream()) csvChunks.push(chunk);
     assert.match(Buffer.concat(csvChunks).toString("utf8"), /,Membership,1,1,125000,0,125000/);
+    const dailyExport = operator.waitForEvent("download");
+    await button(operator, "Download daily CSV").click();
+    const dailyCsv = await dailyExport;
+    assert.match(dailyCsv.suggestedFilename(), /^checkout-daily-test-/);
+    const dailyChunks = [];
+    for await (const chunk of await dailyCsv.createReadStream()) dailyChunks.push(chunk);
+    assert.match(Buffer.concat(dailyChunks).toString("utf8"), /,1,1,125000,0,125000/);
     await operator.getByLabel("Payment mode").selectOption("live");
     await button(operator, "Apply filters").click();
     await operator.getByText(/Live payments$/).waitFor();
@@ -360,6 +395,7 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     assert.deepEqual(await readApi(member, origin, publicContent), []);
     await readApi(member, origin, managedContent, 403);
     await button(card, "Publish announcement").click();
+    await button(operator.getByRole("dialog", { name: "Publish announcement?" }), "Confirm publish").click();
     await operator.getByText("Announcement published.", { exact: true }).waitFor();
     const visitor = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     visitor.setDefaultTimeout(10_000);
@@ -372,10 +408,12 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     await operator.getByText("Draft saved.", { exact: true }).waitFor();
     assert.equal((await readApi(visitor, origin, publicContent))[0].body, "Published session information will go here.");
     await button(card, "Publish changes").click();
+    await button(operator.getByRole("dialog", { name: "Publish announcement?" }), "Confirm publish").click();
     await operator.getByText("Announcement published.", { exact: true }).waitFor();
     await visitor.reload();
     await visitor.getByText("New information for our learners.", { exact: true }).waitFor();
     await button(card, "Unpublish").click();
+    await button(operator.getByRole("dialog", { name: "Unpublish announcement?" }), "Confirm unpublish").click();
     await operator.getByText("Announcement unpublished.", { exact: true }).waitFor();
     assert.deepEqual(await readApi(visitor, origin, publicContent), []);
     await visitor.close();
@@ -408,6 +446,30 @@ test("Phase 1 member and administrator journeys on PostgreSQL with simulated Raz
     await member.getByText("Your refund request is pending review.").waitFor();
     await operator.goto(`${origin}/finance/payment-review`);
     await operator.getByText("Refund reason · Synthetic QA refund review", { exact: true }).waitFor();
+
+    for (const path of ["/admin/super-admin/reporting", "/admin/super-admin/content", "/admin/roles"]) {
+      await member.goto(`${origin}${path}`);
+      await heading(member, "Access denied").waitFor();
+      assert.equal(await member.getByRole("navigation", { name: "Super Admin navigation" }).count(), 0);
+    }
+
+    await operator.goto(`${origin}/admin/roles`);
+    await operator.getByLabel("Find an account by email").fill(email);
+    await button(operator, "Find account").click();
+    const teacherRole = operator.getByRole("checkbox", { name: "Teacher", exact: true });
+    await teacherRole.check();
+    await button(operator, "Save roles").click();
+    const roleDialog = operator.getByRole("dialog", { name: "Save role changes?" });
+    await roleDialog.getByText(email, { exact: false }).waitFor();
+    await button(roleDialog, "Confirm role changes").click();
+    await operator.getByText("Roles saved.", { exact: false }).waitFor();
+    await operator.getByText("After Student / customer, Teacher", { exact: true }).waitFor();
+    await teacherRole.uncheck();
+    await button(operator, "Save roles").click();
+    await roleDialog.getByText("Revoke Teacher", { exact: true }).waitFor();
+    await button(roleDialog, "Confirm role changes").click();
+    await operator.getByText("Before Student / customer, Teacher", { exact: true }).waitFor();
+    await checkAccessibility(operator, "Roles and audit");
     assert.deepEqual(pageErrors, []);
   } finally {
     await browser.close();

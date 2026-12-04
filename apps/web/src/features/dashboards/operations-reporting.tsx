@@ -5,10 +5,11 @@ import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { buttonClass, fieldClass, linkClass, Notice } from "@/components/account-ui";
-import { DashboardShell, dashboardPanel } from "@/components/dashboard-ui";
+import { dashboardPanel } from "@/components/dashboard-ui";
 import { WorkspaceState } from "@/components/workspace-state";
 import { accountFile, accountGet, ApiRequestError, errorMessage } from "@/lib/auth-api";
 import { rupees } from "@/features/membership/labels";
+import { SuperAdminWorkspace } from "./super-admin-workspace";
 
 const endpoint = "/admin/super-admin/operations";
 type Filters = { mode: PaymentMode; from: string; to: string };
@@ -36,7 +37,7 @@ function Totals({ report }: { report: OperationsReport }) {
           <dd className="text-sm text-slate-600">Previous {display(prior)}</dd>
         </div>)}
       </dl>
-      <p className="mt-3 text-sm text-slate-600">Captures are grouped by capture date. Refunds are attributed to those orders as of export or report generation. Net captured is before fees and taxes.</p>
+      <p className="mt-3 text-sm text-slate-600">Payments are grouped by capture date. Refunds are attributed to those orders as of report or export time. Net captured is the amount before fees and taxes.</p>
     </section>
   );
 }
@@ -47,6 +48,7 @@ export function OperationsReporting() {
   const [draft, setDraft] = useState<Filters>();
   const [data, setData] = useState<OperationsReport>();
   const [error, setError] = useState("");
+  const [forbidden, setForbidden] = useState(false);
   const [revision, setRevision] = useState(0);
   const [downloading, setDownloading] = useState<OperationsExport>();
   const [downloadError, setDownloadError] = useState("");
@@ -62,6 +64,7 @@ export function OperationsReporting() {
       .catch((cause: unknown) => {
         if (!active) return;
         if (cause instanceof ApiRequestError && cause.status === 401) router.replace("/login");
+        else if (cause instanceof ApiRequestError && cause.status === 403) setForbidden(true);
         else setError(errorMessage(cause));
       });
     return () => { active = false; };
@@ -102,8 +105,9 @@ export function OperationsReporting() {
   }
 
   return (
-    <DashboardShell title="Platform reporting" navigation={<Link className={linkClass} href="/admin/super-admin">Super Admin dashboard</Link>}>
-      {draft && <form className={`${dashboardPanel} flex flex-wrap items-end gap-3`} onSubmit={apply}>
+    <SuperAdminWorkspace title="Platform reporting" authorized={Boolean(draft) && !forbidden}
+      fallbackNavigation={<Link className={linkClass} href="/dashboard">Member dashboard</Link>}>
+      {draft && !forbidden && <form className={`${dashboardPanel} flex flex-wrap items-end gap-3`} onSubmit={apply} aria-label="Checkout report filters">
         <label className="min-w-32 text-sm font-medium">Payment mode
           <select className={fieldClass} value={draft.mode}
             onChange={(event) => setDraft({ ...draft, mode: event.target.value as PaymentMode })}>
@@ -118,10 +122,11 @@ export function OperationsReporting() {
           <input className={fieldClass} type="date" value={draft.to} required
             onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
         </label>
-        <button className={buttonClass}>Apply filters</button>
+        <button className={buttonClass} disabled={!data && !error}>Apply filters</button>
       </form>}
+      {forbidden && <WorkspaceState title="Access denied" description="Sign in with an MFA-authenticated Super Admin account to view checkout reporting." />}
       {error && <WorkspaceState title="Report couldn’t load" description={error} onRetry={refresh} />}
-      {!error && !data && <p role="status">Loading report…</p>}
+      {!forbidden && !error && !data && <p role="status">Loading report…</p>}
       {downloadError && <Notice error message={downloadError} />}
       {data && <>
         <Totals report={data} />
@@ -132,9 +137,11 @@ export function OperationsReporting() {
               {downloading === "services" ? "Downloading…" : "Download service CSV"}
             </button>
           </div>
-          <div className="mt-3 overflow-x-auto">
+          {data.current.totals.placed === 0 && data.current.totals.captured === 0 &&
+            <p className="mt-3 text-sm text-slate-600">No orders placed or captured in this mode and period.</p>}
+          <div className="mt-3 overflow-x-auto" role="region" aria-label="Checkout by service table" tabIndex={0}>
             <table className="w-full min-w-[42rem] text-left text-sm">
-              <thead><tr>{["Service", "Placed", "Captured", "Gross captured", "Refunds", "Net captured", "Previous net"].map((label) =>
+              <thead className="bg-brand-50 text-slate-700"><tr>{["Service", "Placed", "Captured", "Gross captured", "Refunds", "Net captured", "Previous net"].map((label) =>
                 <th scope="col" className="p-2" key={label}>{label}</th>)}</tr></thead>
               <tbody className="divide-y divide-brand-200">
                 {data.current.services.map((row) => {
@@ -160,9 +167,9 @@ export function OperationsReporting() {
           <p className="mt-2 text-sm text-slate-600">The download includes the current and previous periods, with amounts in paise.</p>
           <details className="mt-3">
             <summary className="cursor-pointer font-medium">View daily totals for the current period</summary>
-            <div className="mt-2 overflow-x-auto">
+            <div className="mt-2 overflow-x-auto" role="region" aria-label="Daily checkout activity table" tabIndex={0}>
               <table className="w-full min-w-[29rem] text-left text-sm">
-                <thead><tr>{["Date (UTC)", "Placed", "Captured", "Net captured"].map((label) =>
+                <thead className="bg-brand-50 text-slate-700"><tr>{["Date (UTC)", "Placed", "Captured", "Net captured"].map((label) =>
                   <th scope="col" className="p-2" key={label}>{label}</th>)}</tr></thead>
                 <tbody className="divide-y divide-brand-200">{data.current.daily.map((row) => (
                   <tr key={row.day}>
@@ -175,6 +182,6 @@ export function OperationsReporting() {
           </details>
         </section>
       </>}
-    </DashboardShell>
+    </SuperAdminWorkspace>
   );
 }

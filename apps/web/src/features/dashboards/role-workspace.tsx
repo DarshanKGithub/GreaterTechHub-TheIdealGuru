@@ -1,6 +1,5 @@
 "use client";
 
-import type { Account } from "@tig/contracts";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { DashboardNavbar } from "@/components/dashboard-navbar";
@@ -23,7 +22,7 @@ export function matchesSection(path: string, href: string) {
 }
 
 export function RoleWorkspace({ children, account, role, root, groups }: {
-  children: ReactNode; account: Account; role: "Student" | "Teacher"; root: string; groups: NavigationGroup[];
+  children: ReactNode; account?: { name: string }; role: "Student" | "Teacher" | "Super Admin"; root: string; groups: NavigationGroup[];
 }) {
   const path = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
@@ -47,7 +46,7 @@ export function RoleWorkspace({ children, account, role, root, groups }: {
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" />
           </svg>
-          Overview
+          {role === "Super Admin" ? "Super Admin dashboard" : "Overview"}
         </Link>
         {groups.map(({ label, links }) => (
           <div className={styles.group} key={label}>
@@ -56,7 +55,8 @@ export function RoleWorkspace({ children, account, role, root, groups }: {
               {links.map(([name, href]) => (
                 <li key={href}>
                   <Link href={href} className={styles.sideLink}
-                    aria-current={matchesSection(path, href) ? path === href ? "page" : "location" : undefined}>{name}</Link>
+                    aria-current={path === href ? "page" :
+                      matchesSection(path, href) && !root.startsWith(`${href}/`) ? "location" : undefined}>{name}</Link>
                 </li>
               ))}
             </ul>
@@ -73,7 +73,7 @@ export function RoleWorkspace({ children, account, role, root, groups }: {
         {navigation()}
       </aside>
       <div className={styles.body}>
-        <DashboardNavbar accountLabel={`${role} account`} name={account.name} leading={
+        <DashboardNavbar accountLabel={`${role} account`} name={account?.name} leading={
           <div className={styles.leading}>
             <button ref={toggle} className={styles.menuButton} type="button" aria-haspopup="dialog"
               aria-controls="role-drawer" onClick={() => drawer.current?.showModal()}>
