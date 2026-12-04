@@ -1,5 +1,7 @@
 import { AuthForm } from "@/features/auth/auth-form";
 
-export default function VerifyEmailPage() {
-  return <AuthForm screen="verify" />;
+export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ signup?: string; teacher?: string }> }) {
+  const { signup, teacher } = await searchParams;
+  if (teacher === "1") return <AuthForm screen="teacher" />;
+  return <AuthForm screen="verify" legacyVerification={signup !== "1"} />;
 }

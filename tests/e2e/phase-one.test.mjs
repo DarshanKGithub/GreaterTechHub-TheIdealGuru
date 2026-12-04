@@ -7,7 +7,7 @@ import { bootstrapSuperAdmin } from "../../apps/api/dist/modules/auth/roles.js";
 import { newId } from "../../apps/api/dist/db/database.js";
 import { checkAccessibility } from "./accessibility.mjs";
 import { interceptCheckout } from "./razorpay-simulator.mjs";
-import { setup, until } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, fillRegistrationDetails, setup, until } from "./phase-one-fixture.mjs";
 import { checkWorkspaceNavigation } from "./workspace-navigation.mjs";
 
 const password = "A synthetic QA password 2026";
@@ -18,10 +18,9 @@ const heading = (page, name) => page.getByRole("heading", { name, exact: true })
 async function register(page, fixture, email, name) {
   await page.goto(fixture.origin);
   await page.getByRole("banner").getByRole("link", { name: "Create an account", exact: true }).click();
-  await page.getByLabel("Email address").fill(email);
+  await fillRegistrationDetails(page, email, name, password);
   await button(page, "Send verification link").click();
   await page.goto(await fixture.verificationLink(email));
-  await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await button(page, "Verify and create account").click();
   await page.getByText("Your account is ready. You can sign in now.").waitFor();
@@ -29,8 +28,7 @@ async function register(page, fixture, email, name) {
 
 async function login(page, origin, email, accountPassword = password) {
   await page.goto(`${origin}/login`);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(accountPassword);
+  await fillLoginDetails(page, email, accountPassword);
   await page.getByLabel("Password", { exact: true }).press("Enter");
 }
 
@@ -138,6 +136,7 @@ test("Super Admin MFA, student support, and account security work across browser
     await student.waitForURL("**/login");
 
     await link(student, "Forgot password?").click();
+    await heading(student, "Forgot your password?").waitFor();
     await student.getByLabel("Email address").fill("ticket.student@example.test");
     await button(student, "Send reset link").click();
     await student.goto(await fixture.passwordResetLink("ticket.student@example.test"));

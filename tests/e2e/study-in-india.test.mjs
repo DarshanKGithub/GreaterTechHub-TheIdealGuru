@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 import { checkAccessibility } from "./accessibility.mjs";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, fillRegistrationDetails, setup } from "./phase-one-fixture.mjs";
 import { interceptCheckout } from "./razorpay-simulator.mjs";
 
 const password = "Synthetic Study in India QA password";
@@ -23,8 +23,7 @@ test("Study in India discovers colleges and tracks paid applications separately 
     for (const page of [admin, student]) page.setDefaultTimeout(10_000);
     async function login(page, email) {
       await page.goto(`${origin}/login`);
-      await page.getByLabel("Email address").fill(email);
-      await page.getByLabel("Password", { exact: true }).fill(password);
+      await fillLoginDetails(page, email, password);
       await button(page, "Sign in").click();
     }
     async function caller(page) {
@@ -48,10 +47,9 @@ test("Study in India discovers colleges and tracks paid applications separately 
 
     const studentEmail = "india-student@example.test";
     await student.goto(`${origin}/register`);
-    await student.getByLabel("Email address").fill(studentEmail);
+    await fillRegistrationDetails(student, studentEmail, "Admission Applicant", password);
     await button(student, "Send verification link").click();
     await student.goto(await verificationLink(studentEmail));
-    await student.getByLabel("Name", { exact: true }).fill("Admission Applicant");
     await student.getByLabel("Password", { exact: true }).fill(password);
     await button(student, "Verify and create account").click();
     await student.getByText("Your account is ready. You can sign in now.", { exact: true }).waitFor();

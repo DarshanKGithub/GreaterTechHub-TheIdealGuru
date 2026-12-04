@@ -10,7 +10,7 @@ import { courseCheckoutSchema } from "./course-checkout-schema.js";
 import { educationVisaSchema } from "./education-visa-schema.js";
 import { learningSchema } from "./learning-schema.js";
 import { languageCourseSchema, maoriLanguageOptionSchema } from "./language-course-schema.js";
-import { initialSchema } from "./schema.js";
+import { initialSchema, registrationDetailsSchema } from "./schema.js";
 import { internshipSchema } from "./internship-schema.js";
 import { jobApplicationsSchema } from "./job-applications-schema.js";
 import { jobInformationSchema } from "./job-information-schema.js";
@@ -22,7 +22,7 @@ import { examIntakeSchema } from "./exam-intake-schema.js";
 import { supportSchema } from "./support-schema.js";
 import { mfaSchema, privilegedEnrollmentSchema } from "./mfa-schema.js";
 import { notificationPreferenceSchema } from "./notification-preference-schema.js";
-import { contentSchema } from "./content-schema.js";
+import { contentSchema, homepageEventsSchema } from "./content-schema.js";
 import { sessionScheduleSchema } from "./session-schedule-schema.js";
 
 let pool: Sql | undefined;
@@ -75,6 +75,8 @@ async function applyMigrations(connection: Sql) {
       notificationPreferenceSchema,
       contentSchema,
       sessionScheduleSchema,
+      registrationDetailsSchema,
+      homepageEventsSchema,
     ];
     const applied = new Set((await sql<{ version: number }[]>`SELECT version FROM schema_migrations`).map(({ version }) => version));
     for (const [index, migration] of migrations.entries()) {

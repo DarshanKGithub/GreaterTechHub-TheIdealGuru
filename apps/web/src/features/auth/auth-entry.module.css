@@ -76,6 +76,12 @@
   gap: 16px;
 }
 
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .label {
   display: block;
   color: var(--forest);
@@ -177,13 +183,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .content > * { animation: var(--motion-enter); }
+  .content > :is(h1, .description) { animation: var(--motion-enter); }
   .description { animation-delay: 65ms; }
-  .form { animation-delay: 120ms; }
-  .links { animation-delay: 175ms; }
   .visual { animation: var(--motion-photo); animation-delay: 90ms; }
-
-  .content > :focus-within { animation: none; }
 
   @media (hover: hover) and (pointer: fine) {
     .visual img { transition: scale 550ms var(--motion-ease); }

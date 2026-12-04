@@ -3,7 +3,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { chromium } from "playwright";
 import { checkAccessibility } from "./accessibility.mjs";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, setup } from "./phase-one-fixture.mjs";
 
 const link = (element, name) => element.getByRole("link", { name, exact: true });
 const button = (element, name) => element.getByRole("button", { name, exact: true });
@@ -113,6 +113,73 @@ test("homepage shows published programs and supports accessible navigation on mo
       await page.getByRole("heading", { name: "Create your account", exact: true }).waitFor();
       await page.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Super Admin publishes a homepage event and invites a teacher who can activate their account", { timeout: 120_000 }, async (t) => {
+  const { origin, staffAccount, teacherInvitationLink } = await setup(t);
+  const browser = await chromium.launch({ executablePath: process.env.TIG_E2E_BROWSER_EXECUTABLE });
+  try {
+    const admin = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const publicPage = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const teacher = await browser.newPage({ reducedMotion: "reduce" });
+    for (const page of [admin, publicPage, teacher]) page.setDefaultTimeout(10000);
+    const adminEmail = "events-admin@example.test";
+    const adminPassword = "An example super admin password";
+    const authenticator = await staffAccount(adminEmail, adminPassword);
+    await admin.goto(`${origin}/login`);
+    await fillLoginDetails(admin, adminEmail, adminPassword);
+    await button(admin, "Sign in").click();
+    await admin.getByLabel("Authenticator code").fill(authenticator.generate());
+    await button(admin, "Verify and sign in").click();
+    await admin.waitForURL("**/dashboard");
+    await admin.goto(`${origin}/admin/super-admin`);
+    const navigation = admin.getByRole("navigation", { name: "Super Admin navigation" });
+    await link(navigation, "Homepage events").click();
+    await admin.getByLabel("Event title").fill("Career Planning Workshop");
+    await admin.getByLabel("Event date").fill("2099-08-15");
+    await admin.getByLabel("Venue or online format").fill("Online webinar");
+    await admin.getByLabel("Event description").fill("Explore study and career choices in a guided workshop.");
+    await button(admin, "Create draft").click();
+    await admin.getByText("Event draft created.").waitFor();
+
+    await publicPage.goto(origin);
+    const events = publicPage.getByRole("region", { name: "Upcoming events" });
+    await events.getByText("No upcoming events are scheduled.").waitFor();
+    await button(admin, "Publish event").click();
+    await button(admin, "Confirm publish").click();
+    await admin.getByText("Event published.").waitFor();
+    await publicPage.reload();
+    await events.getByRole("heading", { name: "Career Planning Workshop" }).waitFor();
+    await events.getByText("Online webinar").waitFor();
+    assert.equal(await events.locator("time").getAttribute("datetime"), "2099-08-15");
+    await checkAccessibility(publicPage, "Mobile homepage with a published event");
+
+    await link(navigation, "Teacher accounts").click();
+    const teacherEmail = "invited-teacher@example.test";
+    const teacherName = "Example Teacher";
+    const teacherPassword = "A separate example teacher password";
+    await admin.getByLabel("Teacher name").fill(teacherName);
+    await admin.getByLabel("Teacher email address").fill(teacherEmail);
+    await button(admin, "Send teacher invitation").click();
+    await admin.getByText(`Teacher invitation sent to ${teacherEmail}.`, { exact: true }).waitFor();
+
+    await teacher.goto(await teacherInvitationLink(teacherEmail));
+    await teacher.getByLabel("Mobile number").fill("9876543210");
+    await teacher.getByLabel("Date of birth").fill("1990-05-12");
+    await teacher.getByLabel("Password", { exact: true }).fill(teacherPassword);
+    await button(teacher, "Activate teacher account").click();
+    await teacher.getByText("Your account is ready. You can sign in now.").waitFor();
+    await teacher.goto(`${origin}/login`);
+    await teacher.getByLabel("Name", { exact: true }).fill(teacherName);
+    await teacher.getByLabel("Mobile number").fill("9876543210");
+    await teacher.getByLabel("Email address").fill(teacherEmail);
+    await teacher.getByLabel("Date of birth").fill("1990-05-12");
+    await teacher.getByLabel("Password", { exact: true }).fill(teacherPassword);
+    await button(teacher, "Sign in").click();
+    await teacher.waitForURL("**/teacher");
   } finally {
     await browser.close();
   }

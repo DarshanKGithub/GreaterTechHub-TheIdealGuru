@@ -11,11 +11,13 @@ const groups: NavigationGroup[] = [
   { label: "Operations", links: [
     ["Platform reporting", `${root}/reporting`],
     ["Content management", `${root}/content`],
+    ["Homepage events", `${root}/events`],
     ["Payment review", "/finance/payment-review"],
     ["Support queue", "/admin/support"],
   ] },
   { label: "Access", links: [
     ["User directory", "/admin/users"],
+    ["Teacher accounts", `${root}/teachers`],
     ["Roles and audit", "/admin/roles"],
   ] },
   { label: "Learning", links: [

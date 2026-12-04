@@ -21,6 +21,36 @@ import { razorpaySimulator } from "./razorpay-simulator.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const webDirectory = resolve(root, "apps/web");
+const registeredNames = new Map();
+const mobile = "9876543210";
+const dateOfBirth = "2005-08-15";
+
+export async function fillRegistrationDetails(page, email, name, password) {
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Father’s name", { exact: true }).fill("Test Parent One");
+  await page.getByLabel("Mother’s name", { exact: true }).fill("Test Parent Two");
+  await page.getByLabel("Mobile number", { exact: true }).fill(mobile);
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Date of birth", { exact: true }).fill(dateOfBirth);
+  await page.getByLabel("Address", { exact: true }).fill("10 Example Street");
+  await page.getByLabel("School name", { exact: true }).fill("Example School");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  registeredNames.set(email, name);
+}
+
+export async function fillLoginDetails(page, email, password) {
+  const registeredName = registeredNames.get(email);
+  if (registeredName) {
+    await page.getByLabel("Name", { exact: true }).fill(registeredName);
+    await page.getByLabel("Mobile number", { exact: true }).fill(mobile);
+    await page.getByLabel("Date of birth", { exact: true }).fill(dateOfBirth);
+  } else {
+    await page.getByRole("link", { name: "Sign in to an older account", exact: true }).click();
+    await page.getByText("Use the email address and password linked to your existing account.", { exact: true }).waitFor();
+  }
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+}
 
 export async function until(read, description, timeout = 12_000) {
   const end = Date.now() + timeout;
@@ -136,8 +166,9 @@ export async function setup(t, visaDocuments) {
       .then((response) => response.ok).catch(() => false);
   }, "Next.js and the API proxy");
 
-  async function accountEmailLink(email, route) {
-    const linkPattern = new RegExp(`http://localhost:\\d+/${route}#token=[\\w-]+`);
+  async function accountEmailLink(email, route, mode = "") {
+    const query = mode ? `\\?${mode}=1` : "";
+    const linkPattern = new RegExp(`http://localhost:\\d+/${route}${query}#token=[\\w-]+`);
     return until(() => messages.filter((message) => message.includes(`To: ${email}`))
       .map((message) => message.replace(/=\r\n/g, "").replace(/=3D/g, "=").match(linkPattern)?.[0])
       .find(Boolean), `${route} email`);
@@ -168,7 +199,8 @@ export async function setup(t, visaDocuments) {
 
   return {
     origin, sql, gateway, exams, staffAccount, legacyCourseDraft,
-    verificationLink: (email) => accountEmailLink(email, "verify-email"),
+    verificationLink: (email) => accountEmailLink(email, "verify-email", "signup"),
+    teacherInvitationLink: (email) => accountEmailLink(email, "verify-email", "teacher"),
     passwordResetLink: (email) => accountEmailLink(email, "reset-password"),
   };
 }

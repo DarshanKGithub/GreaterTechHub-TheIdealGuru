@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { checkAccessibility } from "./accessibility.mjs";
 import test from "node:test";
 import { chromium } from "playwright";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, fillRegistrationDetails, setup } from "./phase-one-fixture.mjs";
 import { interceptCheckout } from "./razorpay-simulator.mjs";
 
 const password = "Synthetic Talent Hunt QA password";
@@ -12,8 +12,7 @@ const heading = (page, name) => page.getByRole("heading", { name, exact: true, l
 
 async function login(page, origin, email) {
   await page.goto(`${origin}/login`);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await fillLoginDetails(page, email, password);
   await button(page, "Sign in").click();
 }
 
@@ -88,10 +87,9 @@ test("Talent Hunt checks eligibility and payment, runs one timed exam, and ranks
     async function register(page, alias) {
       const email = `${alias}@example.test`;
       await page.goto(`${origin}/register`);
-      await page.getByLabel("Email address").fill(email);
+      await fillRegistrationDetails(page, email, alias, password);
       await button(page, "Send verification link").click();
       await page.goto(await fixture.verificationLink(email));
-      await page.getByLabel("Name", { exact: true }).fill(alias);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Verify and create account").click();
       await page.getByText("Your account is ready. You can sign in now.").waitFor();

@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { checkAccessibility } from "./accessibility.mjs";
 import test from "node:test";
 import { chromium } from "playwright";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, fillRegistrationDetails, setup } from "./phase-one-fixture.mjs";
 import { interceptCheckout } from "./razorpay-simulator.mjs";
 
 const password = "Synthetic coaching course test password";
@@ -13,8 +13,7 @@ const heading = (page, name) => page.getByRole("heading", { name, exact: true, l
 
 async function login(page, origin, email) {
   await page.goto(`${origin}/login`);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await fillLoginDetails(page, email, password);
   await button(page, "Sign in").click();
 }
 
@@ -102,10 +101,9 @@ test("Competitive Coaching supports category selection, timed mocks, results, an
     await adminCall("patch", `/admin/courses/${neet.id}`, { status: "published" }, 200);
 
     await student.goto(`${origin}/register`);
-    await student.getByLabel("Email address").fill(studentEmail);
+    await fillRegistrationDetails(student, studentEmail, "Coaching Student", password);
     await button(student, "Send verification link").click();
     await student.goto(await verificationLink(studentEmail));
-    await student.getByLabel("Name", { exact: true }).fill("Coaching Student");
     await student.getByLabel("Password", { exact: true }).fill(password);
     await button(student, "Verify and create account").click();
     await student.getByText("Your account is ready. You can sign in now.").waitFor();

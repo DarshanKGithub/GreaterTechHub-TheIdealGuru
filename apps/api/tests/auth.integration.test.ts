@@ -5,6 +5,7 @@ import request, { type Response, type Test } from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { closeDatabase, db, migrateDatabase, newId, openDatabase } from "../src/db/database.js";
+import { digest, newToken } from "../src/modules/auth/credentials.js";
 import { bootstrapSuperAdmin } from "../src/modules/auth/roles.js";
 import { loadExamBank, parseExamBank } from "../src/modules/membership-exams/bank.js";
 import { publishExamVersions } from "../src/modules/membership-exams/models.js";
@@ -14,6 +15,11 @@ import { RazorpayFixture } from "./razorpay-fixture.js";
 const uri = process.env.TEST_DATABASE_URL;
 const origin = "https://portal.example.test";
 const password = "a test password with spaces";
+const identity = { name: "Test account", mobile: "+91 98765 43210", dateOfBirth: "2005-08-15" };
+const registration = {
+  ...identity, password, fatherName: "Parent One", motherName: "Parent Two", address: "10 Example Street",
+  schoolName: "Example School", alternateMobile: "09876-54321",
+};
 const messages = new Map<string, string>();
 const exams = loadExamBank(undefined, false);
 const published = parseExamBank(exams.map(({ category, version, durationMinutes, questions }) => ({
@@ -63,12 +69,12 @@ async function browser() {
 
 async function register(email: string) {
   const client = await browser();
-  await client.send("post", "/auth/register", 202, { email });
+  await client.send("post", "/auth/register", 202, { email, ...registration });
   const token = messages.get(`${email}:verify`);
   expect(token).toBeTruthy();
-  await client.send("post", "/auth/verify", 200, { token, name: "Test account", password });
-  await client.send("post", "/auth/verify", 400, { token, name: "Used link", password });
-  await client.send("post", "/auth/login", 200, { email, password });
+  await client.send("post", "/auth/verify", 200, { token, password });
+  await client.send("post", "/auth/verify", 400, { token, password });
+  await client.send("post", "/auth/login", 200, { email, password, ...identity });
   return client;
 }
 
@@ -135,7 +141,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await operator.send("post", enrollment, 401);
     await bootstrapSuperAdmin(address, { enrollAtLogin: true });
     await operator.send("get", "/admin/super-admin/reports", 401);
-    const login = await operator.send("post", "/auth/login", 200, { email: address, password });
+    const login = await operator.send("post", "/auth/login", 200, { ...identity, email: address, password });
     expect(login.body.data).toEqual({ status: "mfa_enrollment_required" });
     expect(operator.state.has("access")).toBe(false);
     expect(operator.state.has("refresh")).toBe(false);
@@ -161,14 +167,14 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await operator.send("get", "/admin/super-admin/reports", 200);
     await operator.send("post", enrollment, 401);
     await operator.send("post", "/auth/logout", 204);
-    const subsequent = await operator.send("post", "/auth/login", 200, { email: address, password });
+    const subsequent = await operator.send("post", "/auth/login", 200, { ...identity, email: address, password });
     expect(subsequent.body.data).toEqual({ status: "mfa_required" });
     await operator.send("post", enrollment, 401);
     await operator.send("post", "/auth/mfa/verify", 400, { code });
     await operator.send("post", "/auth/mfa/recover", 200, { code: codes[0] });
     await operator.send("get", "/admin/super-admin/reports", 200);
     await operator.send("post", "/auth/logout", 204);
-    await operator.send("post", "/auth/login", 200, { email: address, password });
+    await operator.send("post", "/auth/login", 200, { ...identity, email: address, password });
     await operator.send("post", "/auth/mfa/recover", 400, { code: codes[0] });
     await operator.send("get", "/admin/super-admin/reports", 401);
     const currentCode = totp.generate();
@@ -180,7 +186,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await operator.send("post", "/me/password", 409, { currentPassword: password, password: nextPassword, code: currentCode });
     const fresh = totp.generate({ timestamp: Date.now() + 30_000 });
     await operator.send("post", "/me/password", 204, { currentPassword: password, password: nextPassword, code: fresh });
-    expect((await operator.send("post", "/auth/login", 200, { email: address, password: nextPassword })).body.data.status)
+    expect((await operator.send("post", "/auth/login", 200, { ...identity, email: address, password: nextPassword })).body.data.status)
       .toBe("mfa_required");
   }, 15_000);
 
@@ -189,7 +195,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const primary = await register(email);
     const secondary = await browser();
     const stranger = await register("session-stranger@example.test");
-    await secondary.send("post", "/auth/login", 200, { email, password });
+    await secondary.send("post", "/auth/login", 200, { ...identity, email, password });
     const { body } = await primary.send("get", "/me/sessions", 200);
     expect(body.data).toHaveLength(2);
     const [current, remote] = body.data;
@@ -202,14 +208,14 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await secondary.send("get", "/me", 401);
     await secondary.send("post", "/auth/refresh", 401);
     expect((await primary.send("get", "/me/sessions", 200)).body.data).toHaveLength(1);
-    await secondary.send("post", "/auth/login", 200, { email, password });
+    await secondary.send("post", "/auth/login", 200, { ...identity, email, password });
     const replacement = "a distinct replacement password";
     await primary.send("post", "/me/password", 401, { currentPassword: "wrong password", password: replacement });
     await primary.send("post", "/me/password", 204, { currentPassword: password, password: replacement });
     await secondary.send("get", "/me", 401);
     await secondary.send("post", "/auth/refresh", 401);
-    await primary.send("post", "/auth/login", 401, { email, password });
-    await primary.send("post", "/auth/login", 200, { email, password: replacement });
+    await primary.send("post", "/auth/login", 401, { ...identity, email, password });
+    await primary.send("post", "/auth/login", 200, { ...identity, email, password: replacement });
   });
 
   it("keeps support conversations private and notifies the owner of public staff updates", async () => {
@@ -219,7 +225,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const operator = await register(operatorEmail);
     const totp = await enroll(operator);
     await bootstrapSuperAdmin(operatorEmail);
-    await operator.send("post", "/auth/login", 200, { email: operatorEmail, password });
+    await operator.send("post", "/auth/login", 200, { ...identity, email: operatorEmail, password });
     await operator.send("post", "/auth/mfa/verify", 200, { code: totp.generate() });
 
     const collection = "/support/tickets";
@@ -291,6 +297,41 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     expect(queue.body.data.tickets).toEqual(expect.arrayContaining([expect.objectContaining({ id, status: "open" })]));
   }, 15_000);
 
+  it("verifies the registered password and requires matching sign-in details for new accounts", async () => {
+    const client = await browser();
+    const email = "registration-details@example.test";
+    await client.send("post", "/auth/register", 400, { ...registration, email, dateOfBirth: "2005-02-29" });
+    await client.send("post", "/auth/register", 202, { ...registration, email });
+    const token = messages.get(`${email}:verify`);
+    expect(token).toBeTruthy();
+    await client.send("post", "/auth/login", 401, { ...identity, email, password });
+    await client.send("post", "/auth/verify", 400, { token, password: "a different test password" });
+    await client.send("post", "/auth/verify", 200, { token, password });
+    await client.send("post", "/auth/register", 202, { ...registration, email, name: "Replacement name" });
+    const [saved] = await db()`SELECT name, father_name, mother_name, mobile, address, school_name, alternate_mobile, password_hash
+      FROM users WHERE email = ${email}`;
+    expect(saved).toMatchObject({
+      name: identity.name, fatherName: registration.fatherName, motherName: registration.motherName, address: registration.address,
+      schoolName: registration.schoolName, mobile: "+919876543210", alternateMobile: "0987654321",
+    });
+    expect(saved.passwordHash).toMatch(/^argon2id-v1:/);
+    await client.send("post", "/auth/login", 401, { email, password });
+    for (const mismatched of [{ name: "Other Student" }, { mobile: "5555555555" }, { dateOfBirth: "2005-08-16" }]) {
+      await client.send("post", "/auth/login", 401, { ...identity, email, password, ...mismatched });
+    }
+    await client.send("post", "/auth/login", 200, { ...identity, email, password, name: "test account", mobile: "+919876543210" });
+  });
+
+  it("honors an older email verification link and allows email and password sign-in for that account", async () => {
+    const email = "legacy-registration@example.test";
+    const token = newToken();
+    await db()`INSERT INTO users (_id, email, verification_hash, verification_expires_at)
+      VALUES (${newId()}, ${email}, ${digest(token)}, now() + interval '1 hour')`;
+    const client = await browser();
+    await client.send("post", "/auth/verify", 200, { token, name: "Older Account", password });
+    await client.send("post", "/auth/login", 200, { email, password });
+  });
+
   it("requires CSRF, verifies accounts, rotates refresh cookies, and invalidates sessions on reset and logout", async () => {
     const email = "case@example.test";
     await request(app).post("/api/v1/auth/register").send({ email })
@@ -304,7 +345,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const profile = await client.send("get", "/me", 200);
     expect(profile.body.data).toMatchObject({ email, roles: ["student"], mfaEnabled: false });
     expect(Object.keys(profile.body.data).sort()).toEqual(["email", "id", "mfaEnabled", "name", "roles"]);
-    expect(responseCookie(await client.send("post", "/auth/login", 200, { email: email.toUpperCase(), password }), "access"))
+    expect(responseCookie(await client.send("post", "/auth/login", 200, { ...identity, email: email.toUpperCase(), password }), "access"))
       .toMatch(/^__Host-tig_access=.+\..+\..+$/);
     await client.send("patch", "/me", 400, { name: "Changed", roles: ["admin"] });
     await client.send("patch", "/me", 200, { name: "Changed" });
@@ -327,8 +368,8 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await request(app).get("/api/v1/me").set("Cookie", persistedCookies).expect(401);
     await client.send("post", "/auth/refresh", 401);
     await client.send("post", "/auth/reset-password", 400, { token, password });
-    await client.send("post", "/auth/login", 401, { email, password });
-    await client.send("post", "/auth/login", 200, { email, password: newPassword });
+    await client.send("post", "/auth/login", 401, { ...identity, name: "Changed", email, password });
+    await client.send("post", "/auth/login", 200, { ...identity, name: "Changed", email, password: newPassword });
     const beforeLogout = [...client.state.values()].join("; ");
     await client.send("post", "/auth/logout", 204);
     await request(app).get("/api/v1/me").set("Cookie", beforeLogout).expect(401);
@@ -343,7 +384,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const operatorTotp = await enroll(operator);
     await bootstrapSuperAdmin(actorEmail);
 
-    const login = await operator.send("post", "/auth/login", 200, { email: actorEmail, password });
+    const login = await operator.send("post", "/auth/login", 200, { ...identity, email: actorEmail, password });
     expect(login.body.data).toEqual({ status: "mfa_required" });
     await operator.send("get", "/admin/access", 401);
     await operator.send("get", "/admin/super-admin/reports", 401);
@@ -360,12 +401,12 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     await operator.send("patch", rolePath, 409, { roles: ["admin"] });
 
     const targetTotp = await enroll(target);
-    await target.send("post", "/auth/login", 200, { email: targetEmail, password });
+    await target.send("post", "/auth/login", 200, { ...identity, email: targetEmail, password });
     await target.send("post", "/auth/mfa/verify", 200, { code: targetTotp.generate() });
     await operator.send("patch", rolePath, 200, { roles: ["admin"] });
     await target.send("get", "/me", 401);
     await target.send("post", "/auth/refresh", 401);
-    await target.send("post", "/auth/login", 200, { email: targetEmail, password });
+    await target.send("post", "/auth/login", 200, { ...identity, email: targetEmail, password });
     await target.send("post", "/auth/mfa/verify", 200, { code: targetTotp.generate({ timestamp: Date.now() + 30_000 }) });
     const admin = await target.send("get", "/admin/access", 200);
     expect(admin.body.data.canManageRoles).toBe(false);
@@ -388,6 +429,47 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     expect(publicPage).toEqual([published.published]);
     expect(Object.keys(publicPage[0]).sort()).toEqual(["body", "id", "publishedAt", "title"]);
     await operator.send("patch", path, 200, { action: "unpublish", revision: published.revision });
+
+    const eventsEndpoint = "/admin/super-admin/content/events";
+    const homepageEvents = "/content/homepage-events";
+    const eventDraft = { title: "Career workshop", body: "Reserve a seat", event: { date: "2099-09-10", location: "Online" } };
+    await target.send("post", eventsEndpoint, 403, eventDraft);
+    await operator.send("post", eventsEndpoint, 400, { ...eventDraft, event: { ...eventDraft.event, date: "2099-02-29" } });
+    const event = (await operator.send("post", eventsEndpoint, 201, eventDraft)).body.data;
+    const eventPath = `${eventsEndpoint}/${event.id}`;
+    await operator.send("patch", `${managedContent}/${event.id}`, 404, { action: "publish", revision: event.revision });
+    expect((await operator.send("get", homepageEvents, 200)).body.data).toEqual([]);
+    const liveEvent = (await operator.send("patch", eventPath, 200, { action: "publish", revision: event.revision })).body.data;
+    const eventEdit = { ...eventDraft, event: { ...eventDraft.event, location: "Main hall" } };
+    const editedEvent = (await operator.send("patch", eventPath, 200, { ...eventEdit, action: "save", revision: liveEvent.revision })).body.data;
+    expect((await operator.send("get", homepageEvents, 200)).body.data).toEqual([liveEvent.published]);
+    expect((await operator.send("get", publicContent, 200)).body.data).toEqual([]);
+    await operator.send("patch", eventPath, 200, { action: "unpublish", revision: editedEvent.revision });
+    expect((await operator.send("get", homepageEvents, 200)).body.data).toEqual([]);
+
+    const teacherEndpoint = "/admin/users/teachers";
+    const teacherInput = { email: "teacher-invite@example.test", name: "Example Teacher" };
+    await target.send("post", teacherEndpoint, 403, teacherInput);
+    await operator.send("post", teacherEndpoint, 409, { ...teacherInput, email: targetEmail });
+    await operator.send("post", teacherEndpoint, 201, teacherInput);
+    const firstInvite = messages.get(`${teacherInput.email}:teacher_invite`);
+    expect(firstInvite).toBeTruthy();
+    const invited = await browser();
+    await invited.send("post", "/auth/register", 202, { ...registration, email: teacherInput.email });
+    expect(messages.has(`${teacherInput.email}:verify`)).toBe(false);
+    await operator.send("post", teacherEndpoint, 200, teacherInput);
+    const token = messages.get(`${teacherInput.email}:teacher_invite`);
+    expect(token).toBeTruthy();
+    expect(token).not.toEqual(firstInvite);
+    const teacherDetails = { mobile: identity.mobile, dateOfBirth: identity.dateOfBirth };
+    await invited.send("post", "/auth/verify", 400, { token: firstInvite, password, ...teacherDetails });
+    await invited.send("post", "/auth/verify", 400, { token, password, name: "Other Name" });
+    await invited.send("post", "/auth/verify", 200, { token, password, ...teacherDetails });
+    await operator.send("post", teacherEndpoint, 409, teacherInput);
+    const teacherLogin = await invited.send("post", "/auth/login", 200, { ...teacherInput, ...teacherDetails, password });
+    expect(teacherLogin.body.data.account).toMatchObject({ ...teacherInput, roles: ["teacher"] });
+    expect((await invited.send("get", "/me/onboarding", 200)).body.data).toMatchObject({ step: "dashboard", workspace: "teacher" });
+
     await target.send("get", "/ADMIN/super-admin/operations/export?view=daily", 403);
     await target.send("get", "/ADMIN/super-admin/reports/", 403);
     await target.send("put", "/admin/super-admin/exam-intake/school", 403, { accepting: false });
@@ -398,12 +480,13 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const audit = await operator.send("get", "/admin/role-audit", 200);
     expect(audit.body.data).toEqual(expect.arrayContaining([
       expect.objectContaining({ action: "roles.changed", before: ["student"], after: ["admin"] }),
+      expect.objectContaining({ action: "teacher.invited", before: [], after: ["teacher"] }),
     ]));
     expect((await db()`SELECT count(*) FROM role_audit WHERE action = 'roles.changed'`)[0].count).toBe(1);
 
     const [operatorDoc] = await db()`SELECT mfa_secret FROM users WHERE email = ${actorEmail}`;
     expect(operatorDoc.mfaSecret).not.toContain(operatorTotp.secret.base32);
-    await operator.send("post", "/auth/login", 200, { email: actorEmail, password });
+    await operator.send("post", "/auth/login", 200, { ...identity, email: actorEmail, password });
     await operator.send("post", "/auth/mfa/verify", 400, { code });
   });
 
@@ -412,7 +495,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const operator = await register(operatorEmail);
     const totp = await enroll(operator);
     await bootstrapSuperAdmin(operatorEmail);
-    await operator.send("post", "/auth/login", 200, { email: operatorEmail, password });
+    await operator.send("post", "/auth/login", 200, { ...identity, email: operatorEmail, password });
     const endpoint = "/admin/super-admin/exam-intake";
     await operator.send("get", endpoint, 401);
     await operator.send("post", "/auth/mfa/verify", 200, { code: totp.generate() });
@@ -443,10 +526,10 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
   it("rejects expired links and rate-limits password attempts for an unknown account", async () => {
     const email = "limited@example.test";
     const client = await browser();
-    await client.send("post", "/auth/register", 202, { email });
+    await client.send("post", "/auth/register", 202, { email, ...registration });
     await db()`UPDATE users SET verification_expires_at = ${new Date(0)} WHERE email = ${email}`;
     await client.send("post", "/auth/verify", 400, {
-      token: messages.get(`${email}:verify`), name: "Test account", password,
+      token: messages.get(`${email}:verify`), password,
     });
     await client.send("post", "/auth/forgot-password", 202, { email });
     expect(messages.has(`${email}:reset`)).toBe(false);
@@ -823,7 +906,7 @@ describe.skipIf(!uri)("authenticated workflows against PostgreSQL", () => {
     const operator = await register(email);
     const totp = await enroll(operator);
     await bootstrapSuperAdmin(email);
-    await operator.send("post", "/auth/login", 200, { email, password });
+    await operator.send("post", "/auth/login", 200, { ...identity, email, password });
     await operator.send("post", "/auth/mfa/verify", 200, { code: totp.generate() });
     const reportPath = "/admin/reports?mode=test&days=7";
     const before = (await operator.send("get", reportPath, 200)).body.data;

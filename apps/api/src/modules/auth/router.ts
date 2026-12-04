@@ -15,10 +15,11 @@ import {
 import { db } from "../../db/database.js";
 import type { UserRow } from "./models.js";
 import { limit } from "./rate-limit.js";
-import { findAccount, grantRoles, recentRoleChanges, requireRoles } from "./roles.js";
+import { findAccount, grantRoles, inviteTeacher, recentRoleChanges, requireRoles } from "./roles.js";
 import { accessLifetime, createSession, listActiveSessions, refreshSession, removeSession, revokeActiveSession } from "./sessions.js";
 import {
-  changePasswordForm, emailForm, loginForm, mfaSetupForm, profileForm, recoveryCode, resetForm, rolesForm, totpCode, validate, verifyForm,
+  changePasswordForm, emailForm, loginForm, mfaSetupForm, profileForm, recoveryCode, registrationForm, resetForm, rolesForm,
+  teacherInviteForm, totpCode, validate, verifyForm,
 } from "./validation.js";
 
 export type AuthOptions = {
@@ -78,20 +79,17 @@ export function authRouter(options?: AuthOptions, isReady: () => boolean = () =>
   });
 
   router.post("/auth/register", async (request, response) => {
-    const { email } = validate(emailForm, request.body);
-    await register(email, options.sendEmail);
+    await register(validate(registrationForm, request.body), options.sendEmail);
     success(response, { accepted: true }, 202);
   });
 
   router.post("/auth/verify", async (request, response) => {
-    const { token, name, password } = validate(verifyForm, request.body);
-    await verifyEmail(token, name, password);
+    await verifyEmail(validate(verifyForm, request.body));
     success(response, { verified: true });
   });
 
   router.post("/auth/login", async (request, response) => {
-    const { email, password } = validate(loginForm, request.body);
-    const user = await authenticate(email, password);
+    const user = await authenticate(validate(loginForm, request.body));
     const enrolling = !user.mfaSecret && user.privilegedMfaEnrollment && user.roles.includes("super_admin");
     if (mfaRequired(user.roles) && !user.mfaSecret && !enrolling) {
       throw new HttpError(403, "MFA_ENROLLMENT_REQUIRED", "Contact support to restore authenticator access.");
@@ -218,6 +216,13 @@ export function authRouter(options?: AuthOptions, isReady: () => boolean = () =>
     requireRoles(await signedInUser(request), "super_admin");
     const { email } = validate(emailForm, request.body);
     success(response, await findAccount(email));
+  });
+
+  router.post("/admin/users/teachers", async (request, response) => {
+    const actor = await signedInUser(request);
+    requireRoles(actor, "super_admin");
+    const result = await inviteTeacher(actor, validate(teacherInviteForm, request.body), options.sendEmail);
+    success(response, result, result.resent ? 200 : 201);
   });
 
   router.patch("/admin/users/:id/roles", async (request, response) => {

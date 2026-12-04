@@ -4,8 +4,9 @@ import { db, newId } from "../../db/database.js";
 import { authenticatorCounter, decryptSecret, digest, hashPassword, matchesPassword, newToken } from "./credentials.js";
 import type { UserRow } from "./models.js";
 import { limit } from "./rate-limit.js";
+import type { LoginInput, RegistrationInput, VerificationInput } from "./validation.js";
 
-export type AuthEmail = (email: string, purpose: "verify" | "reset", token: string) => Promise<void>;
+export type AuthEmail = (email: string, purpose: "verify" | "reset" | "teacher_invite", token: string, teacherName?: string) => Promise<void>;
 export type UserRecord = UserRow;
 
 export async function findActiveUser(id: string) {
@@ -23,7 +24,7 @@ export function accountView(user: UserRecord): Account {
   };
 }
 
-export const invalidCredentials = () => new HttpError(401, "INVALID_CREDENTIALS", "The email or password is incorrect.");
+export const invalidCredentials = () => new HttpError(401, "INVALID_CREDENTIALS", "The sign-in details are incorrect.");
 const invalidLink = () => new HttpError(400, "INVALID_LINK", "The link is invalid or expired. Request a new one.");
 
 function queueEmail(sendEmail: AuthEmail, email: string, purpose: "verify" | "reset", token: string) {
@@ -32,19 +33,26 @@ function queueEmail(sendEmail: AuthEmail, email: string, purpose: "verify" | "re
   });
 }
 
-export async function register(email: string, sendEmail: AuthEmail) {
+export async function register(input: RegistrationInput, sendEmail: AuthEmail) {
+  const { email, name, fatherName, motherName, mobile, address, schoolName, alternateMobile, dateOfBirth, password } = input;
   await limit("register", email, 3, 60 * 60_000);
+  const passwordHash = await hashPassword(password);
   const token = newToken();
   const now = Date.now();
   const expires = new Date(now + 60 * 60_000);
 
   // A retry can issue a new link after a short cooldown without changing an active account.
   const [user] = await db()`
-    INSERT INTO users (_id, email, verification_hash, verification_expires_at)
-    VALUES (${newId()}, ${email}, ${digest(token)}, ${expires})
-    ON CONFLICT (email) DO UPDATE SET verification_hash = EXCLUDED.verification_hash,
+    INSERT INTO users (_id, email, name, father_name, mother_name, mobile, address, school_name, alternate_mobile,
+      date_of_birth, password_hash, verification_hash, verification_expires_at)
+    VALUES (${newId()}, ${email}, ${name}, ${fatherName}, ${motherName}, ${mobile}, ${address}, ${schoolName},
+      ${alternateMobile ?? null}, ${dateOfBirth}::date, ${passwordHash}, ${digest(token)}, ${expires})
+    ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, father_name = EXCLUDED.father_name,
+      mother_name = EXCLUDED.mother_name, mobile = EXCLUDED.mobile, address = EXCLUDED.address,
+      school_name = EXCLUDED.school_name, alternate_mobile = EXCLUDED.alternate_mobile, date_of_birth = EXCLUDED.date_of_birth,
+      password_hash = EXCLUDED.password_hash, verification_hash = EXCLUDED.verification_hash,
       verification_expires_at = EXCLUDED.verification_expires_at, updated_at = now()
-    WHERE users.status = 'pending' AND
+    WHERE users.status = 'pending' AND users.roles = ARRAY['student']::text[] AND
       (users.verification_expires_at IS NULL OR users.verification_expires_at <= ${new Date(expires.getTime() - 60_000)})
     RETURNING _id
   `;
@@ -52,13 +60,31 @@ export async function register(email: string, sendEmail: AuthEmail) {
   if (user) queueEmail(sendEmail, email, "verify", token);
 }
 
-export async function verifyEmail(token: string, name: string, password: string) {
+export async function verifyEmail({ token, name, password, mobile, dateOfBirth }: VerificationInput) {
   const hash = digest(token);
-  const [user] = await db()`SELECT _id FROM users WHERE status = 'pending' AND verification_hash = ${hash} AND verification_expires_at > now()`;
+  await limit("verify", hash, 10, 15 * 60_000);
+  const [user] = await db()<Pick<UserRow, "_id" | "passwordHash" | "roles">[]>`
+    SELECT _id, password_hash, roles FROM users
+    WHERE status = 'pending' AND verification_hash = ${hash} AND verification_expires_at > now()
+  `;
   if (!user) throw invalidLink();
-  const passwordHash = await hashPassword(password);
+  const teacherInvitation = user.roles.includes("teacher");
+  // A new account requires both the emailed token and the password supplied at registration.
+  if (user.passwordHash && !await matchesPassword(password, user.passwordHash)) {
+    throw new HttpError(400, "INVALID_INPUT", "Enter the password you chose when registering.");
+  }
+  if (teacherInvitation && (!mobile || !dateOfBirth)) {
+    throw new HttpError(400, "INVALID_INPUT", "Enter your mobile number and date of birth to set up your teacher account.");
+  }
+  if (!teacherInvitation && !user.passwordHash && !name) {
+    throw new HttpError(400, "INVALID_INPUT", "Enter a name for your account.");
+  }
+  const passwordHash = user.passwordHash ?? await hashPassword(password);
+  const legacyName = !teacherInvitation && !user.passwordHash ? name : undefined;
   const [updated] = await db()`
-    UPDATE users SET name = ${name}, password_hash = ${passwordHash}, status = 'active',
+    UPDATE users SET name = COALESCE(${legacyName ?? null}, name), password_hash = ${passwordHash}, status = 'active',
+      mobile = COALESCE(${(teacherInvitation && mobile) || null}, mobile),
+      date_of_birth = COALESCE(${(teacherInvitation && dateOfBirth) || null}::date, date_of_birth),
       verification_hash = NULL, verification_expires_at = NULL, updated_at = now()
     WHERE _id = ${user._id} AND status = 'pending' AND verification_hash = ${hash} AND verification_expires_at > now()
     RETURNING _id
@@ -66,11 +92,17 @@ export async function verifyEmail(token: string, name: string, password: string)
   if (!updated) throw invalidLink();
 }
 
-export async function authenticate(email: string, password: string) {
+export async function authenticate({ email, password, name, mobile, dateOfBirth }: LoginInput) {
   await limit("login", email, 10, 15 * 60_000);
-  const [user] = await db()<UserRow[]>`SELECT * FROM users WHERE email = ${email} AND status = 'active'`;
+  const [user] = await db()<(UserRow & { mobile: string | null; loginDateOfBirth: string | null })[]>`
+    SELECT users.*, to_char(date_of_birth, 'YYYY-MM-DD') AS login_date_of_birth
+    FROM users WHERE email = ${email} AND status = 'active'
+  `;
   const matches = await matchesPassword(password, user?.passwordHash ?? undefined);
   if (!matches || !user?.passwordHash) throw invalidCredentials();
+  if ((user.mobile !== null || user.loginDateOfBirth !== null) && (
+    name?.normalize().toLowerCase() !== user.name.normalize().toLowerCase() || mobile !== user.mobile || dateOfBirth !== user.loginDateOfBirth
+  )) throw invalidCredentials();
   return user;
 }
 

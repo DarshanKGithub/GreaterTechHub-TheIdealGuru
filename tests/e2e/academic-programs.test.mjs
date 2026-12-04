@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 import { checkAccessibility } from "./accessibility.mjs";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, fillRegistrationDetails, setup } from "./phase-one-fixture.mjs";
 
 const password = "Synthetic academic program password";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -11,8 +11,7 @@ const heading = (page, name) => page.getByRole("heading", { name, exact: true, l
 
 async function login(page, origin, email) {
   await page.goto(`${origin}/login`);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  await fillLoginDetails(page, email, password);
   await button(page, "Sign in").click();
 }
 
@@ -131,10 +130,9 @@ test("Schooling and College Programs schedule exams and track release, internshi
 
     async function register(page, email, name) {
       await page.goto(`${origin}/register`);
-      await page.getByLabel("Email address").fill(email);
+      await fillRegistrationDetails(page, email, name, password);
       await button(page, "Send verification link").click();
       await page.goto(await verificationLink(email));
-      await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByLabel("Password", { exact: true }).fill(password);
       await button(page, "Verify and create account").click();
       await page.getByText("Your account is ready. You can sign in now.").waitFor();

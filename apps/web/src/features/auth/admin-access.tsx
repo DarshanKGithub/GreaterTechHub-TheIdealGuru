@@ -22,6 +22,10 @@ type AuditEntry = {
 };
 
 const listRoles = (values: Role[]) => values.map((role) => roleLabels[role]).join(", ");
+const auditLabels: Record<string, string> = {
+  "roles.super_admin_bootstrapped": "Super Admin access granted",
+  "teacher.invited": "Teacher invited",
+};
 
 export function AdminAccess() {
   const router = useRouter();
@@ -169,7 +173,7 @@ export function AdminAccess() {
             <ul className="space-y-3">
               {audit?.map((entry) => (
                 <li key={entry._id} className="space-y-1 rounded-lg bg-brand-50 p-3 text-sm">
-                  <p className="font-semibold">{entry.action === "roles.super_admin_bootstrapped" ? "Super Admin access granted" : "Roles changed"}</p>
+                  <p className="font-semibold">{auditLabels[entry.action] ?? "Roles changed"}</p>
                   <time className="text-slate-600" dateTime={entry.timestamp}>{new Date(entry.timestamp).toLocaleString("en-IN")}</time>
                   <p><strong>Before</strong> {listRoles(entry.before)}</p>
                   <p><strong>After</strong> {listRoles(entry.after)}</p>

@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "@/components/site-link";
 import { educationPhotography } from "@/components/education-photography";
 import { HomepageAnnouncements } from "@/features/content/homepage-announcements";
+import { HomepageEvents } from "@/features/content/homepage-events";
 import { publicDestinations } from "@/lib/public-destinations";
 import { FeaturedPrograms } from "./featured-programs";
 import styles from "./home.module.css";
@@ -61,6 +62,7 @@ export default function HomePage() {
       </section>
 
       <FeaturedPrograms />
+      <HomepageEvents className={`${styles.shell} ${styles.section}`} />
       <HomepageAnnouncements className={`${styles.shell} ${styles.section}`} />
 
       <section className={styles.membershipBand} id="membership" tabIndex={-1} aria-labelledby="membership-title">

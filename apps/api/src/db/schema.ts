@@ -100,3 +100,14 @@ CREATE TABLE resumes (
 );
 CREATE INDEX resumes_user_updated_idx ON resumes (user_id, updated_at DESC, _id DESC);
 `;
+
+export const registrationDetailsSchema = `
+ALTER TABLE users
+  ADD COLUMN father_name text,
+  ADD COLUMN mother_name text,
+  ADD COLUMN mobile text,
+  ADD COLUMN address text,
+  ADD COLUMN school_name text,
+  ADD COLUMN alternate_mobile text,
+  ADD COLUMN date_of_birth date;
+`;

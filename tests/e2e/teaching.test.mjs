@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { newId } from "../../apps/api/dist/db/database.js";
 import { hashPassword } from "../../apps/api/dist/modules/auth/credentials.js";
 import { checkAccessibility } from "./accessibility.mjs";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, setup } from "./phase-one-fixture.mjs";
 import { checkWorkspaceNavigation } from "./workspace-navigation.mjs";
 
 const password = "Synthetic class dashboard test password";
@@ -41,8 +41,7 @@ test("Class assignments govern teacher edits and private student records", { tim
 
     async function login(page, email, authenticator) {
       await page.goto(`${origin}/login`);
-      await page.getByLabel("Email address").fill(email);
-      await page.getByLabel("Password", { exact: true }).fill(password);
+      await fillLoginDetails(page, email, password);
       await button(page, "Sign in").click();
       if (authenticator) {
         await page.getByLabel("Authenticator code").fill(authenticator.generate());

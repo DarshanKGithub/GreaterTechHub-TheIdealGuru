@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
 import { checkAccessibility } from "./accessibility.mjs";
-import { setup } from "./phase-one-fixture.mjs";
+import { fillLoginDetails, fillRegistrationDetails, setup } from "./phase-one-fixture.mjs";
 
 const password = "Synthetic job directory QA password";
 const catalog = "/job-information";
@@ -23,8 +23,7 @@ test("Job Information publishes, searches, filters, and privately saves vacancie
     for (const page of [admin, member, visitor]) page.setDefaultTimeout(10_000);
     async function login(page, email) {
       await page.goto(`${origin}/login`);
-      await page.getByLabel("Email address").fill(email);
-      await page.getByLabel("Password", { exact: true }).fill(password);
+      await fillLoginDetails(page, email, password);
       await button(page, "Sign in").click();
     }
     async function caller(page) {
@@ -49,10 +48,9 @@ test("Job Information publishes, searches, filters, and privately saves vacancie
 
     const memberEmail = "job-information-member@example.test";
     await member.goto(`${origin}/register`);
-    await member.getByLabel("Email address").fill(memberEmail);
+    await fillRegistrationDetails(member, memberEmail, "Vacancy Reader", password);
     await button(member, "Send verification link").click();
     await member.goto(await verificationLink(memberEmail));
-    await member.getByLabel("Name", { exact: true }).fill("Vacancy Reader");
     await member.getByLabel("Password", { exact: true }).fill(password);
     await button(member, "Verify and create account").click();
     await member.getByText("Your account is ready. You can sign in now.").waitFor();

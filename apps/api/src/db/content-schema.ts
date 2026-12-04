@@ -15,3 +15,14 @@ CREATE TABLE homepage_announcements (
 CREATE INDEX homepage_announcements_live_idx ON homepage_announcements (published_at DESC, _id DESC)
   WHERE published_at IS NOT NULL;
 `;
+
+export const homepageEventsSchema = `
+ALTER TABLE homepage_announcements
+  ADD COLUMN event_details jsonb,
+  ADD COLUMN live_event_details jsonb,
+  ADD CONSTRAINT homepage_events_live_details_check CHECK (
+    (published_at IS NOT NULL AND event_details IS NOT NULL) = (live_event_details IS NOT NULL)
+  );
+CREATE INDEX homepage_events_date_idx ON homepage_announcements ((live_event_details->>'date'), _id)
+  WHERE live_event_details IS NOT NULL;
+`;
