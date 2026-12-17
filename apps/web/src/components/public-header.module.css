@@ -144,7 +144,6 @@
 
 @media (max-width: 490px) {
   .leading { gap: 4px; }
-  .leading > button { display: none; }
 }
 
 @media (max-width: 374px) {

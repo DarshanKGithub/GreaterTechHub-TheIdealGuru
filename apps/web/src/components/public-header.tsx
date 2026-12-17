@@ -60,8 +60,8 @@ function PublicNavigation({ isHome }: { isHome: boolean }) {
       </Link>
       <div className={styles.shell}>
         <div className={styles.leading}>
-          <SiteBrand />
           {!isHome && <BackButton onBack={closeMenu} />}
+          <SiteBrand />
         </div>
         <button ref={toggle} type="button" className={styles.toggle}
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}

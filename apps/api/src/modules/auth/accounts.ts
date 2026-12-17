@@ -92,17 +92,11 @@ export async function verifyEmail({ token, name, password, mobile, dateOfBirth }
   if (!updated) throw invalidLink();
 }
 
-export async function authenticate({ email, password, name, mobile, dateOfBirth }: LoginInput) {
+export async function authenticate({ email, password }: LoginInput) {
   await limit("login", email, 10, 15 * 60_000);
-  const [user] = await db()<(UserRow & { mobile: string | null; loginDateOfBirth: string | null })[]>`
-    SELECT users.*, to_char(date_of_birth, 'YYYY-MM-DD') AS login_date_of_birth
-    FROM users WHERE email = ${email} AND status = 'active'
-  `;
+  const [user] = await db()<UserRow[]>`SELECT * FROM users WHERE email = ${email} AND status = 'active'`;
   const matches = await matchesPassword(password, user?.passwordHash ?? undefined);
   if (!matches || !user?.passwordHash) throw invalidCredentials();
-  if ((user.mobile !== null || user.loginDateOfBirth !== null) && (
-    name?.normalize().toLowerCase() !== user.name.normalize().toLowerCase() || mobile !== user.mobile || dateOfBirth !== user.loginDateOfBirth
-  )) throw invalidCredentials();
   return user;
 }
 

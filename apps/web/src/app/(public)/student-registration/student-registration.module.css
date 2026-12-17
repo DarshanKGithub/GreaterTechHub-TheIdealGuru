@@ -10,6 +10,31 @@
 .heading h1 { margin-block: 8px; color: #282522; font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 760; letter-spacing: -.04em; line-height: 1.08; }
 .heading span { color: #625d57; font-size: 1.05rem; line-height: 1.55; }
 
+.rewards {
+  margin-bottom: 22px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #eee2d8;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff 55%, #fff8f2);
+  box-shadow: 0 12px 30px #28252208;
+}
+.rewardsHeading > p { color: #a84300; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.rewardsHeading h2 { margin-top: 5px; color: #282522; font-family: Georgia, Cambria, serif; font-size: clamp(1.8rem, 3vw, 2.45rem); font-weight: 500; letter-spacing: -.035em; }
+.rewardsHeading > span { display: block; margin-top: 5px; color: #625d57; font-size: .92rem; }
+.rewardGrid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 16px; margin-top: 20px; }
+.scoreRewards, .specialRewards { padding: 18px; border: 1px solid #eee7e1; border-radius: 12px; background: #fff; }
+.scoreRewards h3, .specialRewards h3 { margin-bottom: 12px; color: #282522; font-size: .98rem; font-weight: 750; }
+.scoreRewards table { width: 100%; border-collapse: collapse; text-align: left; }
+.scoreRewards th { padding: 8px 10px; color: #625d57; font-size: .72rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.scoreRewards td { padding: 8px 10px; border-top: 1px solid #f0ebe6; color: #403a35; font-size: .9rem; }
+.scoreRewards td:last-child { color: #a84300; font-weight: 800; }
+.specialRewards ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; }
+.specialRewards li { position: relative; padding: 10px 10px 10px 27px; border-radius: 8px; color: #403a35; background: #fff8f2; font-size: .86rem; font-weight: 650; line-height: 1.35; }
+.specialRewards li::before { position: absolute; left: 10px; color: #ff6b00; content: "★"; }
+.specialRewards > p { margin-top: 12px; color: #a84300; font-size: .84rem; font-weight: 750; }
+
 @media (max-width: 520px) {
   .page { padding-block: 27px 48px; }
+  .rewardGrid { grid-template-columns: 1fr; }
+  .specialRewards ul { grid-template-columns: 1fr; }
 }

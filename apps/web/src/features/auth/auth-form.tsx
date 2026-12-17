@@ -10,7 +10,7 @@ import { AuthEntryShell } from "./auth-entry-shell";
 import styles from "./auth-entry.module.css";
 
 const forms = {
-  login: { title: "Sign in", description: "Enter the details linked to your account.", action: "Sign in" },
+  login: { title: "Welcome back", description: "Sign in with your email address and password.", action: "Sign in" },
   register: { title: "Create your account", description: "Enter your details. We’ll email you a link to verify your account.", action: "Send verification link" },
   verify: { title: "Finish creating your account", description: "Enter the password you chose when registering.", action: "Verify and create account" },
   teacher: { title: "Set up your teacher account", description: "Enter your mobile number and date of birth, then choose a password for sign-in.", action: "Activate teacher account" },
@@ -20,8 +20,8 @@ const forms = {
 
 type Screen = keyof typeof forms;
 
-export function AuthForm({ screen, legacyLogin = false, legacyVerification = false }: {
-  screen: Screen; legacyLogin?: boolean; legacyVerification?: boolean;
+export function AuthForm({ screen, legacyVerification = false }: {
+  screen: Screen; legacyVerification?: boolean;
 }) {
   const router = useRouter();
   const [mfa, setMfa] = useState<"authenticator" | "recovery" | null>(null);
@@ -43,10 +43,7 @@ export function AuthForm({ screen, legacyLogin = false, legacyVerification = fal
         await mutate(mfa === "recovery" ? "/auth/mfa/recover" : "/auth/mfa/verify", { code: fields.get("code") });
         router.replace("/onboarding");
       } else if (screen === "login") {
-        const details = legacyLogin ? {} : {
-          name: fields.get("name"), mobile: fields.get("mobile"), dateOfBirth: fields.get("dateOfBirth"),
-        };
-        const result = await mutate<LoginResult>("/auth/login", { email, password, ...details });
+        const result = await mutate<LoginResult>("/auth/login", { email, password });
         if (result.status === "mfa_required") {
           setPasswordVisible(false);
           setMfa("authenticator");
@@ -88,17 +85,16 @@ export function AuthForm({ screen, legacyLogin = false, legacyVerification = fal
 
   const showsEmail = ["login", "register", "forgot"].includes(screen);
   const showsPassword = screen !== "forgot";
-  const showsIdentity = screen === "register" || (screen === "login" && !legacyLogin);
+  const showsIdentity = screen === "register";
   const verifiesSignup = screen === "verify" && !legacyVerification;
   const createsPassword = screen === "register" || screen === "reset" || screen === "teacher" || legacyVerification;
   const passwordHint = createsPassword && screen !== "reset";
-  const formDescription = legacyVerification ? "Set the name and password you want to use for your account."
-    : legacyLogin ? "Use the email address and password linked to your existing account." : description;
+  const formDescription = legacyVerification ? "Set the name and password you want to use for your account." : description;
   const heading = mfa ? "Verify your sign-in" : title;
   const artwork = screen === "register" || screen === "verify" || screen === "teacher" ? "study" : "reading";
 
   return (
-    <AuthEntryShell title={heading} artwork={artwork}>
+    <AuthEntryShell title={heading} artwork={artwork} screen={screen}>
       {completed ? <Notice message={completed} /> : (
         <>
           <p className={styles.description}>{mfa === "recovery" ? "Enter one of your unused recovery codes."
@@ -209,9 +205,6 @@ export function AuthForm({ screen, legacyLogin = false, legacyVerification = fal
           <>
             {screen === "login" && (
               <>
-                <Link className={styles.link} href={legacyLogin ? "/login" : "/login?existing=1"}>
-                  {legacyLogin ? "Use all sign-in details" : "Sign in to an older account"}
-                </Link>
                 <Link className={styles.link} href="/forgot-password">Forgot password?</Link>
                 <p>New to The Ideal Guru? <Link className={styles.link} href="/register">Create an account</Link></p>
               </>

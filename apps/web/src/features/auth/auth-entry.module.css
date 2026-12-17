@@ -57,6 +57,29 @@
   margin-inline: auto;
 }
 
+.eyebrow {
+  margin-bottom: 12px;
+  color: #a84300;
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.entry[data-screen="login"] .panel { background: #fff; }
+.entry[data-screen="login"] .content { width: min(100%, 430px); }
+.entry[data-screen="register"] .panel { align-items: start; padding-block: 72px 42px; background: #fff; }
+.entry[data-screen="register"] .content { width: min(100%, 620px); }
+.entry[data-screen="register"] .content h1 { max-width: 12ch; font-family: Georgia, Cambria, serif; font-size: clamp(40px, 4.2vw, 58px); font-weight: 500; letter-spacing: -.04em; }
+.entry[data-screen="register"] .form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; }
+.entry[data-screen="register"] .form > .fieldRow,
+.entry[data-screen="register"] .form > button,
+.entry[data-screen="register"] .form > [role="alert"] { grid-column: 1 / -1; }
+.entry[data-screen="register"] .fieldRow { gap: 13px; }
+.entry[data-screen="register"] .field { min-height: 45px; }
+.entry[data-screen="register"] .submit { width: 100%; margin-top: 5px; }
+.entry[data-screen="register"] .links { margin-top: 16px; padding-top: 14px; }
+
 .content h1 {
   margin-bottom: 14px;
   font-size: clamp(36px, 4.4vw, 64px);
@@ -198,4 +221,13 @@
   .visual { display: none; }
   .panel { align-items: start; padding: clamp(106px, 17vh, 150px) clamp(22px, 6vw, 40px) 44px; }
   .content h1 { font-size: clamp(37px, 8vw, 54px); }
+  .entry[data-screen="register"] .panel { padding: clamp(100px, 14vh, 132px) clamp(22px, 6vw, 40px) 42px; }
+  .entry[data-screen="register"] .content { width: min(100%, 560px); }
+}
+
+@media (max-width: 520px) {
+  .entry[data-screen="register"] .form { grid-template-columns: 1fr; }
+  .entry[data-screen="register"] .form > .fieldRow,
+  .entry[data-screen="register"] .form > button,
+  .entry[data-screen="register"] .form > [role="alert"] { grid-column: auto; }
 }

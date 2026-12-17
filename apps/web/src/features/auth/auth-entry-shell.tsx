@@ -8,15 +8,17 @@ const images = {
   study: educationPhotography.libraryShelves,
 };
 
-export function AuthEntryShell({ title, artwork, children }: {
+export function AuthEntryShell({ title, artwork, screen, children }: {
   title: string;
   artwork: keyof typeof images;
+  screen?: string;
   children: ReactNode;
 }) {
   return (
-    <main className={styles.entry}>
+    <main className={styles.entry} data-screen={screen}>
       <section className={styles.panel} aria-labelledby="auth-title">
         <div className={styles.content}>
+          {(screen === "login" || screen === "register") && <p className={styles.eyebrow}>{screen === "register" ? "Join The Ideal Guru" : "The Ideal Guru account"}</p>}
           <h1 id="auth-title">{title}</h1>
           {children}
         </div>
