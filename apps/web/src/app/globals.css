@@ -2,14 +2,16 @@
 
 @theme {
   --font-sans: "Segoe UI", system-ui, sans-serif;
-  --color-brand-50: #f5f8f2;
-  --color-brand-100: #e9f3df;
-  --color-brand-200: #dbe4db;
-  --color-brand-300: #aab8ac;
-  --color-brand-600: #577e29;
-  --color-brand-700: #24573c;
-  --color-brand-800: #21463c;
-  --color-brand-900: #102c26;
+  --color-brand-50: #f7f7f6;
+  --color-brand-100: #eeedeb;
+  --color-brand-200: #dedbd8;
+  --color-brand-300: #c9c3bd;
+  --color-brand-600: #b64a00;
+  --color-brand-700: #963d00;
+  --color-brand-800: #803300;
+  --color-brand-900: #282522;
+  --color-logo-orange: #f57900;
+  --color-charcoal: #282522;
 }
 
 :root {
@@ -44,7 +46,7 @@
 
 @layer base {
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #577e29;
+    outline: 2px solid var(--color-brand-600);
     outline-offset: 3px;
   }
 }
@@ -68,7 +70,7 @@
 
     @media (hover: hover) and (pointer: fine) {
       .site-action:not(:disabled, [aria-disabled="true"]):hover {
-        box-shadow: 0 7px 16px #13251f28;
+        box-shadow: 0 7px 16px #28252228;
       }
 
       .site-action:not(:disabled, [aria-disabled="true"]):active {
@@ -77,7 +79,7 @@
 
       .site-card:is(li, article):has(a[href], button:enabled):hover {
         border-color: var(--color-brand-300);
-        box-shadow: 0 12px 24px #17221f14;
+        box-shadow: 0 12px 24px #28252214;
       }
     }
   }

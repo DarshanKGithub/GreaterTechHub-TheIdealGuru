@@ -34,7 +34,7 @@ const visaDocuments = visaDirectory && visaKey && visaScanHost ? createVisaDocum
 const app = createApp(() => {
   if (!databaseUri) return "disabled";
   return databaseReady ? "connected" : "unavailable";
-}, auth, exams, checkout, visaDocuments);
+}, auth, exams, checkout, visaDocuments, env.WEB_ORIGIN);
 
 const server = app.listen(env.PORT, env.HOST, () => {
   console.info(`API listening on ${env.HOST}:${env.PORT}`);

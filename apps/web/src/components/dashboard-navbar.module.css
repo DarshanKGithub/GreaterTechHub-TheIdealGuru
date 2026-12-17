@@ -1,8 +1,8 @@
 .topBar {
-  --ink: #102c26;
-  --muted: #4f635a;
-  --line: #dbe4db;
-  --tint: #edf4e9;
+  --ink: #282522;
+  --muted: #625d57;
+  --line: #ded8d0;
+  --tint: #f7f7f6;
 }
 
 .topBar {
@@ -37,7 +37,7 @@
 }
 
 .accountTrigger::-webkit-details-marker { display: none; }
-.accountTrigger:is(:hover, :focus-visible), .accountMenu[open] .accountTrigger { border-color: var(--line); background: #f5f8f2; }
+.accountTrigger:is(:hover, :focus-visible), .accountMenu[open] .accountTrigger { border-color: var(--line); background: #faf9f8; }
 
 .avatar {
   display: grid;
@@ -46,8 +46,8 @@
   height: 36px;
   place-items: center;
   border-radius: 50%;
-  background: #e2f0df;
-  color: #24573c;
+  background: #f7f7f6;
+  color: #a84300;
   font-size: 13px;
   font-weight: 750;
 }
@@ -65,7 +65,7 @@
   border: 1px solid var(--line);
   border-radius: 11px;
   background: #fff;
-  box-shadow: 0 10px 28px #1839251a;
+  box-shadow: 0 10px 28px #2825221a;
 }
 
 .accountOptions > * {
@@ -89,4 +89,4 @@
   margin-inline: auto;
 }
 
-.accountMenu :focus-visible { outline: 2px solid #40704f; outline-offset: 2px; }
+.accountMenu :focus-visible { outline: 2px solid #a84300; outline-offset: 2px; }

@@ -111,6 +111,11 @@ export function AdminOverview({ superAdmin = false }: { superAdmin?: boolean }) 
     {superAdmin && authorized && <ExamIntakeSettings />}
     {accessDenied && <WorkspaceState title="Access denied"
       description={superAdmin ? "Sign in with an MFA-authenticated Super Admin account to use this workspace." : "This workspace requires administrator access."} />}
+    {authorized && <section className={`${dashboardPanel} flex flex-wrap items-center justify-between gap-4`}>
+      <div><h2 className="text-lg font-semibold">Program registrations</h2>
+        <p className="mt-1 text-sm text-slate-600">View student registrations and download the Excel workbook.</p></div>
+      <Link className={linkClass} href="/admin/student-registrations">Open student registrations</Link>
+    </section>}
     {superAdmin && authorized && <h2 className="text-2xl font-semibold tracking-tight text-brand-900">Membership performance</h2>}
     {authorized && data && (
       <div className={`${superAdmin ? dashboardPanel : ""} flex flex-wrap items-end gap-4`}>

@@ -25,6 +25,7 @@ import { notificationPreferenceSchema } from "./notification-preference-schema.j
 import { contentSchema, homepageEventsSchema } from "./content-schema.js";
 import { sessionScheduleSchema } from "./session-schedule-schema.js";
 import { servicesSchema } from "./services-schema.js";
+import { studentRegistrationsSchema } from "./student-registrations-schema.js";
 
 let pool: Sql | undefined;
 
@@ -79,6 +80,7 @@ async function applyMigrations(connection: Sql) {
       registrationDetailsSchema,
       homepageEventsSchema,
       servicesSchema,
+      studentRegistrationsSchema,
     ];
     const applied = new Set((await sql<{ version: number }[]>`SELECT version FROM schema_migrations`).map(({ version }) => version));
     for (const [index, migration] of migrations.entries()) {

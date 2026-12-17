@@ -86,6 +86,8 @@ export async function authenticated<T>(action: () => Promise<T>): Promise<T> {
 
 export const getAccount = () => authenticated(() => request<Account>("/me"));
 export const publicGet = <T>(path: string) => request<T>(path);
+export const publicMutation = <T>(path: string, body: object) =>
+  request<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const accountGet = <T>(path: string) => authenticated(() => request<T>(path));
 export const accountMutation = <T>(path: string, body: object, method?: Method) =>
   authenticated(() => mutate<T>(path, body, method));

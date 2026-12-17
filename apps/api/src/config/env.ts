@@ -75,6 +75,7 @@ const schema = z.object({
   const web = URL.parse(env.WEB_ORIGIN);
   requireField("WEB_ORIGIN", Boolean(web && web.origin === env.WEB_ORIGIN &&
     (web.protocol === "https:" || (!production && web.protocol === "http:"))), "Use the browser origin without a trailing slash.");
+
 });
 
 export function parseEnv(input: NodeJS.ProcessEnv) {

@@ -677,6 +677,101 @@ paths:
           $ref: "#/components/responses/SignInRequired"
         "403":
           description: Requires the Teacher role.
+  /student-registrations:
+    post:
+      operationId: createStudentProgramRegistration
+      description: Public submission protected by the configured Origin check and an IP-based rate limit. Registration details are saved in PostgreSQL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [programName, studentName, classCourse, institution, phone, email, consent]
+              properties:
+                programName: { type: string, minLength: 2, maxLength: 160 }
+                studentName: { type: string, minLength: 2, maxLength: 160 }
+                classCourse: { type: string, minLength: 1, maxLength: 120 }
+                institution: { type: string, minLength: 2, maxLength: 200 }
+                phone: { type: string, minLength: 7, maxLength: 24 }
+                email:
+                  oneOf:
+                    - { type: string, format: email, maxLength: 254 }
+                    - { type: string, enum: [""] }
+                guardianName: { type: string, maxLength: 160 }
+                guardianPhone: { type: string, minLength: 7, maxLength: 24 }
+                city: { type: string, maxLength: 120 }
+                consent: { type: boolean, const: true }
+      responses:
+        "201":
+          description: Registration saved in PostgreSQL and a registration number returned.
+        "403":
+          description: The submission Origin is not the configured website Origin.
+        "422":
+          description: Registration details are invalid or consent was not provided.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /admin/student-registrations:
+    get:
+      operationId: countStudentProgramRegistrations
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Returns the registration count. Requires Admin or Super Admin.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/student-registrations/records:
+    get:
+      operationId: listStudentProgramRegistrations
+      security: [{ AccessCookie: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 120 }
+      responses:
+        "200":
+          description: Returns a searchable, paginated registration list. Requires Admin or Super Admin.
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/student-registrations/export.xlsx:
+    get:
+      operationId: exportStudentProgramRegistrations
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Downloads the current registrations in an Excel workbook with a frozen heading row and filters. Requires Admin or Super Admin.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/student-registrations/export.pdf:
+    get:
+      operationId: exportStudentProgramRegistrationsPdf
+      security: [{ AccessCookie: [] }]
+      responses:
+        "200":
+          description: Downloads all current registrations in a PDF report. Requires Admin or Super Admin.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401":
+          $ref: "#/components/responses/SignInRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /admin/reports:
     get:
       operationId: getAdminReport

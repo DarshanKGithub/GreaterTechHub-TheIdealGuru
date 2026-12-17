@@ -3,10 +3,10 @@
   align-items: flex-start;
   gap: 14px;
   padding: clamp(18px, 3vw, 28px);
-  border: 1px solid #dbe4db;
+  border: 1px solid #ded8d0;
   border-radius: 15px;
-  color: #102c26;
-  background: #f0f5ea;
+  color: #282522;
+  background: #f7f7f6;
 }
 
 .state[data-error="true"] {
@@ -24,7 +24,7 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 10px;
-  color: #24573c;
+  color: #a84300;
   background: #e0eccf;
   font-size: 22px;
   font-weight: 750;
@@ -38,7 +38,7 @@
 .content h2,
 .content h3 { font-size: 18px; font-weight: 750; line-height: 1.25; }
 .state[data-compact="true"] h3 { font-size: 15px; }
-.content p { margin-top: 4px; color: #52605b; font-size: 14px; line-height: 1.5; }
+.content p { margin-top: 4px; color: #625d57; font-size: 14px; line-height: 1.5; }
 .state[data-error="true"] p { color: #634a40; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 13px; font-size: 14px; }
 .actions button { min-height: 44px; }

@@ -22,6 +22,7 @@ import { notificationsRouter } from "./modules/notifications/router.js";
 import { supportRouter } from "./modules/support/router.js";
 import { contentRouter } from "./modules/content/router.js";
 import { servicesRouter } from "./modules/services/router.js";
+import { studentRegistrationsRouter } from "./modules/student-registrations/router.js";
 import type { VisaDocumentStore } from "./modules/education-visa/storage.js";
 
 type DatabaseStatus = Readiness["database"] | "unavailable";
@@ -38,7 +39,7 @@ function sendError(
 }
 
 export function createApp(databaseStatus: () => DatabaseStatus, auth?: AuthOptions, exams: ExamDefinition[] = [],
-  checkout?: CheckoutOptions, visaDocuments?: VisaDocumentStore) {
+  checkout?: CheckoutOptions, visaDocuments?: VisaDocumentStore, webOrigin = auth?.origin ?? "http://localhost:3000") {
   const app = express();
   app.disable("x-powered-by");
   if (auth?.trustProxyHops) app.set("trust proxy", auth.trustProxyHops);
@@ -88,6 +89,7 @@ export function createApp(databaseStatus: () => DatabaseStatus, auth?: AuthOptio
   app.use("/api/v1", notificationsRouter(() => databaseStatus() === "connected", auth));
   app.use("/api/v1", contentRouter(() => databaseStatus() === "connected", auth));
   app.use("/api/v1", servicesRouter(() => databaseStatus() === "connected", auth, checkout));
+  app.use("/api/v1", studentRegistrationsRouter(() => databaseStatus() === "connected", webOrigin, auth));
 
   app.use((_request, response) => {
     sendError(response, 404, "NOT_FOUND", "Route not found.");

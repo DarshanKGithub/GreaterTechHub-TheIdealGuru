@@ -102,6 +102,7 @@ function PublicNavigation({ isHome }: { isHome: boolean }) {
               </div>
             </div>
           </div>
+          <Link href="/student-registration" className={styles.navLink} onClick={closeMenu}>Student Registration</Link>
           <Link href="/#membership" className={styles.navLink} onClick={closeMenu}>Membership</Link>
         </nav>
         <div className={styles.actions}>

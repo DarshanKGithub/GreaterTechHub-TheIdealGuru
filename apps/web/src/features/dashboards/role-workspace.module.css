@@ -1,8 +1,8 @@
 .workspace {
-  --ink: #14342b;
-  --muted: #4b6053;
-  --line: #dbe3d8;
-  --paper: #f7f7ef;
+  --ink: #282522;
+  --muted: #625d57;
+  --line: #ded8d0;
+  --paper: #fffaf6;
   display: grid;
   grid-template-columns: 238px minmax(0, 1fr);
   align-items: start;
@@ -16,7 +16,7 @@
   height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #fcfbf6;
+  background: #fffaf6;
   border-inline-end: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -44,9 +44,9 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.sideLink:hover { background: #eff2e8; }
-.sideLink[aria-current] { background: #e5eddc; box-shadow: inset 3px 0 #40704f; color: #18492e; }
-.sideLink:focus-visible, .menuButton:focus-visible, .close:focus-visible { outline: 2px solid #40704f; outline-offset: 2px; }
+.sideLink:hover { background: #f1f0ee; }
+.sideLink[aria-current] { background: #eeedeb; box-shadow: inset 3px 0 #a84300; color: #a84300; }
+.sideLink:focus-visible, .menuButton:focus-visible, .close:focus-visible { outline: 2px solid #a84300; outline-offset: 2px; }
 .body { min-width: 0; }
 .leading { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .roleLabel { font-size: .9rem; font-weight: 720; }
@@ -59,13 +59,13 @@
   padding-inline: 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fcfbf6;
+  background: #fffaf6;
   font-size: .88rem;
   font-weight: 700;
 }
 .menuButton { display: none; }
 .content {
-  width: min(100%, 1390px);
+  width: 100%;
   margin-inline: auto;
   padding: clamp(15px, 2.5vw, 35px) clamp(13px, 2.6vw, 38px) 55px;
 }
@@ -87,7 +87,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     color: var(--ink);
-    background: #fcfbf6;
+    background: #fffaf6;
   }
   .drawer::backdrop { background: #1227209c; }
   .drawerHeader {

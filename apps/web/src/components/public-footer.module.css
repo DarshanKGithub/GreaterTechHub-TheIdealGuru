@@ -1,11 +1,11 @@
 .footer {
-  border-top: 1px solid #dbe4db;
-  color: #17221f;
-  background: #f0f1e7;
+  border-top: 1px solid #ded8d0;
+  color: #282522;
+  background: #f1f0ee;
 }
 
 .shell {
-  width: min(100% - clamp(32px, 6vw, 88px), 1220px);
+  width: min(100% - clamp(32px, 4vw, 80px), 1800px);
   margin-inline: auto;
 }
 
@@ -23,7 +23,7 @@
   gap: 16px;
 }
 
-.credit { color: #42564b; max-width: 27ch; font-size: .91rem; line-height: 1.5; }
+.credit { color: #625d57; max-width: 27ch; font-size: .91rem; line-height: 1.5; }
 
 .footerLink {
   composes: site-action from global;
@@ -32,15 +32,15 @@
   align-items: center;
   gap: 8px;
   padding-inline: 12px;
-  border: 1px solid #dbe4db;
+  border: 1px solid #ded8d0;
   border-radius: 9px;
-  color: #102c26;
-  background: #f7f9f3;
+  color: #282522;
+  background: #fffaf6;
   font-size: 14px;
   font-weight: 700;
 }
 
-.footerLink:is(:hover, :focus-visible) { background: #e8f3da; }
+.footerLink:is(:hover, :focus-visible) { background: #eeedeb; }
 
 .diagonalArrow {
   position: relative;
@@ -76,10 +76,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   padding-inline-start: clamp(24px, 4vw, 60px);
-  border-inline-start: 1px solid #dbe4db;
+  border-inline-start: 1px solid #ded8d0;
 }
 
-.footerGroup h2 { margin-bottom: 6px; color: #102c26; font-size: 15px; font-weight: 750; }
+.footerGroup h2 { margin-bottom: 6px; color: #282522; font-size: 15px; font-weight: 750; }
 
 .footerGroup a {
   display: flex;
@@ -87,12 +87,12 @@
   min-height: 42px;
   align-items: center;
   padding-block: 5px;
-  color: #52605b;
+  color: #625d57;
   font-size: 14px;
   line-height: 1.35;
 }
 
-.footerGroup a:is(:hover, :focus-visible) { color: #102c26; text-decoration: underline; text-underline-offset: 4px; }
+.footerGroup a:is(:hover, :focus-visible) { color: #282522; text-decoration: underline; text-underline-offset: 4px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .footerGroup a { transition: color 180ms ease; }
@@ -107,7 +107,7 @@
 @media (max-width: 760px) {
   .footerGrid { grid-template-columns: 1fr; gap: 22px; }
   .footerBrand { gap: 10px; }
-  .footerNavigation { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 19px 0 0; border-top: 1px solid #dbe4db; border-inline-start: 0; }
+  .footerNavigation { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 19px 0 0; border-top: 1px solid #ded8d0; border-inline-start: 0; }
   .footerGroup a { min-height: 44px; }
 }
 

@@ -1,9 +1,9 @@
 .overview {
   display: grid;
   gap: clamp(14px, 2vw, 24px);
-  --ink: #14342b;
-  --muted: #4b6053;
-  --line: #dbe3d8;
+  --ink: #282522;
+  --muted: #625d57;
+  --line: #ded8d0;
 }
 .hero {
   display: flex;
@@ -13,8 +13,8 @@
   gap: 16px;
   padding: clamp(20px, 3vw, 36px);
   border-radius: 16px;
-  color: #fcfbf4;
-  background: #14342b;
+  color: #fffaf6;
+  background: #282522;
 }
 .hero > div { min-width: 0; }
 .hero h1 {
@@ -25,23 +25,23 @@
   line-height: 1.05;
   letter-spacing: -.042em;
 }
-.hero p { color: #e7efde; overflow-wrap: anywhere; }
+.hero p { color: #f4ede5; overflow-wrap: anywhere; }
 .primary, .secondary {
   display: inline-flex;
   min-height: 44px;
   width: fit-content;
   align-items: center;
   padding: 8px 13px;
-  border: 1px solid #b7c6ad;
+  border: 1px solid #c9bfb5;
   border-radius: 8px;
   font-size: .87rem;
   font-weight: 750;
 }
-.primary { background: #e5efb4; color: #14342b; }
-.primary:hover { background: #f5f9d2; }
+.primary { background: #f57900; color: #282522; }
+.primary:hover { background: #ff9b38; }
 .hero .primary:focus-visible { outline-color: #fff; }
-.secondary { background: #f0f3e8; color: #14342b; }
-.secondary:hover { background: #e5eddc; }
+.secondary { background: #f7f7f6; color: #282522; }
+.secondary:hover { background: #eeedeb; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(13px, 2vw, 22px); }
 .panel {
   min-width: 0;
@@ -65,14 +65,14 @@
   overflow-wrap: anywhere;
 }
 .row > div { min-width: 0; }
-.rowTitle { font-weight: 700; color: #24573c; text-underline-offset: 3px; }
+.rowTitle { font-weight: 700; color: #a84300; text-underline-offset: 3px; }
 .rowTitle:hover { text-decoration: underline; }
 .tag {
   display: inline-block;
   border-radius: 6px;
   padding: 4px 7px;
-  background: #e9efdf;
-  color: #224938;
+  background: #f1f0ee;
+  color: #963d00;
   font-size: .77rem;
   font-weight: 700;
 }
@@ -82,7 +82,7 @@
   max-width: 240px;
   height: 7px;
   margin-top: 7px;
-  accent-color: #40704f;
+  accent-color: #a84300;
 }
 .accountDetails { display: grid; gap: 13px; }
 .accountDetails > div + div { border-top: 1px solid var(--line); padding-top: 11px; }

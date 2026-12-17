@@ -12,10 +12,10 @@
   font-size: 14px;
   font-weight: 650;
 }
-.sideNavigation a:hover { background: #f5f8f2; }
-.sideNavigation a[aria-current] { border-color: #95b79c; background: var(--tint); }
+.sideNavigation a:hover { background: #faf9f8; }
+.sideNavigation a[aria-current] { border-color: #c9bfb5; background: var(--tint); }
 
-.classWorkspace { --tint: #edf4e9; display: grid; min-width: 0; gap: 16px; }
+.classWorkspace { --tint: #f7f7f6; display: grid; min-width: 0; gap: 16px; }
 .panel,
 .overview {
   min-width: 0;
@@ -47,7 +47,7 @@
 }
 
 .tool .muted { font-size: 12px; margin-top: 3px; }
-.sideNavigation a:focus-visible { outline: 2px solid #40704f; outline-offset: 2px; }
+.sideNavigation a:focus-visible { outline: 2px solid #a84300; outline-offset: 2px; }
 
 .icon {
   display: grid;
@@ -57,7 +57,7 @@
   place-items: center;
   border-radius: 8px;
   background: var(--tint);
-  color: #24573c;
+  color: #a84300;
 }
 
 .sectionHeading { display: flex; align-items: center; gap: 9px; color: var(--ink); }
@@ -101,7 +101,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
-  background: #fbfdf9;
+  background: #fffaf6;
 }
 
 .details > summary { cursor: pointer; color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }

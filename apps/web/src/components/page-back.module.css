@@ -1,6 +1,6 @@
 .bar {
-  border-bottom: 1px solid #dbe4db;
-  color: #17221f;
+  border-bottom: 1px solid #ded8d0;
+  color: #282522;
   background: #fff;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
@@ -32,10 +32,10 @@
   height: 44px;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid #dbe4db;
+  border: 1px solid #ded8d0;
   border-radius: 9px;
-  color: #102c26;
-  background: #f7f9f3;
+  color: #282522;
+  background: #fffaf6;
   cursor: pointer;
 }
 
@@ -65,9 +65,9 @@
   border-left: 2px solid currentColor;
 }
 
-.button:is(:hover, :focus-visible) { background: #e8f3da; }
+.button:is(:hover, :focus-visible) { background: #eeedeb; }
 .bar :focus-visible,
-.button:focus-visible { outline: 3px solid #577e29; outline-offset: 3px; }
+.button:focus-visible { outline: 3px solid #a84300; outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .button { transition: background-color 180ms ease; }

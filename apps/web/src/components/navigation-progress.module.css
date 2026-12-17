@@ -6,8 +6,8 @@
   left: 0;
   height: 3px;
   transform-origin: left;
-  background: linear-gradient(90deg, #487530, #81ac3b 65%, #bde954);
-  box-shadow: 0 1px 6px #38602265;
+  background: linear-gradient(90deg, #a84300, #f57900 65%, #ffb357);
+  box-shadow: 0 1px 6px #a8430065;
   pointer-events: none;
 }
 
