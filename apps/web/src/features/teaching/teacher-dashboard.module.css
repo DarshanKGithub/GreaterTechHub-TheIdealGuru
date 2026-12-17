@@ -101,7 +101,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
-  background: #fffaf6;
+  background: #fff;
 }
 
 .details > summary { cursor: pointer; color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }

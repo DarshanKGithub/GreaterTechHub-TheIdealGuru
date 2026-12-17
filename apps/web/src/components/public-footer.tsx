@@ -40,7 +40,7 @@ export function PublicFooter() {
       <div className={styles.shell + " " + styles.footerGrid}>
         <div className={styles.footerBrand}>
           <SiteBrand />
-          <p className={styles.credit}>An education and career platform by KriyoTech Labs.</p>
+          <p className={styles.credit}>Education, career guidance, and student support for every next step.</p>
           <Link href="/certificates/verify" className={styles.footerLink}>
             Verify a certificate <span className={styles.diagonalArrow} aria-hidden="true" />
           </Link>
@@ -58,6 +58,12 @@ export function PublicFooter() {
             </div>
           ))}
         </nav>
+      </div>
+      <div className={styles.footerBottom}>
+        <div className={styles.shell + " " + styles.footerBottomInner}>
+          <p>© The Ideal Guru</p>
+          <p>By GreaterTechHub</p>
+        </div>
       </div>
     </footer>
   );

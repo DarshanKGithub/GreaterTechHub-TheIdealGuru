@@ -60,6 +60,7 @@ export function FeaturedPrograms() {
           const offer = data?.offers[index];
           return (
             <li className={styles.featuredCard} key={label}>
+              <span className={styles.programNumber}>0{index + 1} / PROGRAM</span>
               <h3>{label}</h3>
               <div className={styles.offer}>
                 {offer ? <>

@@ -50,9 +50,9 @@ export default function HomePage() {
           <Link href="/services" className={styles.inline}>View all services <span aria-hidden="true">↗</span></Link>
         </div>
         <div className={styles.pathways}>
-          {publicServiceGroups.map(({ id, label, links }) => (
+          {publicServiceGroups.map(({ id, label, links }, index) => (
             <article className={styles.pathway} id={id} key={id}>
-              <h3>{label}</h3>
+              <div className={styles.pathwayHeading}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><h3>{label}</h3></div>
               <ul>
                 {links.map(([label, href]) => (
                   <li key={href}><Link href={href}>{label}<span aria-hidden="true">↗</span></Link></li>
@@ -84,11 +84,13 @@ export default function HomePage() {
         <div className={styles.talentPhoto}>
           <Image src={educationPhotography.workspace.src} alt={educationPhotography.workspace.alt}
             fill sizes="(max-width: 700px) 94vw, 600px" />
+          <span className={styles.photoLabel}>Student competitions</span>
         </div>
-        <div>
+        <div className={styles.talentContent}>
+          <p className={styles.talentEyebrow}>Discover what students can achieve</p>
           <h2 id="talent-title">Talent Hunt</h2>
           <p>Explore student competitions and review eligibility, entry fees, and exam dates in each published listing.</p>
-          <Link href="/learning?subject=talent-hunt" className={styles.inline}>Browse Talent Hunt <span aria-hidden="true">↗</span></Link>
+          <Link href="/learning?subject=talent-hunt" className={styles.talentLink}>Explore competitions <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
 

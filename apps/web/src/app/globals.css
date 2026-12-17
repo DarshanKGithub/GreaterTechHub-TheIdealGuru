@@ -10,7 +10,8 @@
   --color-brand-700: #963d00;
   --color-brand-800: #803300;
   --color-brand-900: #282522;
-  --color-logo-orange: #f57900;
+  --color-logo-orange: #ff6b00;
+  --color-logo-orange-hover: #e65c00;
   --color-charcoal: #282522;
 }
 
@@ -18,6 +19,13 @@
   --motion-ease: cubic-bezier(.2, .65, .3, 1);
   --motion-enter: site-enter 650ms var(--motion-ease) both;
   --motion-photo: site-photo 650ms var(--motion-ease) both;
+  color-scheme: light;
+  background: #fff;
+}
+
+html, body {
+  background: #fff;
+  color: #282522;
 }
 
 @keyframes site-enter {

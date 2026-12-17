@@ -2,7 +2,7 @@
   --ink: #282522;
   --muted: #625d57;
   --line: #ded8d0;
-  --paper: #fffaf6;
+  --paper: #fff;
   display: grid;
   grid-template-columns: 238px minmax(0, 1fr);
   align-items: start;
@@ -16,7 +16,7 @@
   height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #fffaf6;
+  background: #fff;
   border-inline-end: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -59,7 +59,7 @@
   padding-inline: 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fffaf6;
+  background: #fff;
   font-size: .88rem;
   font-weight: 700;
 }
@@ -87,7 +87,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     color: var(--ink);
-    background: #fffaf6;
+    background: #fff;
   }
   .drawer::backdrop { background: #1227209c; }
   .drawerHeader {

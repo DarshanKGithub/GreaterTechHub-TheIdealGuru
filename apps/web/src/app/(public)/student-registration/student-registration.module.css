@@ -1,7 +1,7 @@
 .page {
   min-height: 70vh;
   padding-block: clamp(30px, 6vw, 76px);
-  background: #fffaf6;
+  background: #fff;
 }
 
 .shell { width: min(100% - clamp(32px, 4vw, 80px), 1000px); margin-inline: auto; }

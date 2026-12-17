@@ -5,7 +5,7 @@
   min-height: 100dvh;
   grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
   color: #282522;
-  background: #fffaf6;
+  background: #fff;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -33,7 +33,7 @@
   position: absolute;
   z-index: 1;
   inset: clamp(18px, 2.5vw, 40px);
-  border: 1px solid #f579008c;
+  border: 1px solid #ff6b008c;
   border-radius: 18px 104px 18px 18px;
   content: "";
 }
@@ -106,7 +106,7 @@
   border: 1px solid #c9bfb5;
   border-radius: 9px;
   color: #282522;
-  background: #fffaf6;
+  background: #fff;
   font-size: 16px;
   font-weight: 400;
 }
@@ -144,13 +144,13 @@
   padding-inline: 15px;
   border-radius: 9px;
   color: #282522;
-  background: #f57900;
+  background: #ff6b00;
   font-size: 15px;
   font-weight: 750;
   cursor: pointer;
 }
 
-.submit:hover:enabled { background: #ff9b38; }
+.submit:hover:enabled { background: #e65c00; }
 .submit:disabled { opacity: .65; cursor: wait; }
 
 .links {
