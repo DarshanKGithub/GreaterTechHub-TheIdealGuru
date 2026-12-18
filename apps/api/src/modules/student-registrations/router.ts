@@ -43,6 +43,19 @@ function columnName(column: number) {
   return name;
 }
 
+function isAllowedOrigin(requestOrigin: string | undefined, configuredOrigin: string) {
+  if (!requestOrigin) return false;
+  try {
+    const request = new URL(requestOrigin);
+    const configured = new URL(configuredOrigin);
+    const host = (hostname: string) => hostname.replace(/^www\./i, "");
+    return request.protocol === configured.protocol && request.port === configured.port &&
+      host(request.hostname) === host(configured.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function workbook(rows: RegistrationRow[]) {
   const headers = ["No.", "Registration ID", "Program", "Student name", "Class/course", "School/college",
     "Phone", "Email", "Parent/guardian", "Guardian phone", "City", "Consent", "Registered at (UTC)"];
@@ -132,7 +145,7 @@ export function studentRegistrationsRouter(isReady: () => boolean, origin: strin
   });
 
   router.post(publicPath, express.json({ limit: "16kb" }), async (request, response) => {
-    if (request.get("Origin") !== origin || !request.is("application/json")) {
+    if (!isAllowedOrigin(request.get("Origin"), origin) || !request.is("application/json")) {
       throw new HttpError(403, "ORIGIN_REJECTED", "Submit the registration form from the website.");
     }
     await limit("student-registration", request.ip ?? "unknown", 1000, 60 * 60 * 1000);
