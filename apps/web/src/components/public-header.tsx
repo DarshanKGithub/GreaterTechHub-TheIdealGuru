@@ -10,10 +10,10 @@ import styles from "./public-header.module.css";
 
 export function PublicHeader() {
   const pathname = usePathname();
-  return <PublicNavigation key={pathname} isHome={pathname === "/"} />;
+  return <PublicNavigation key={pathname} isHome={pathname === "/"} isAbout={pathname === "/about-us"} />;
 }
 
-function PublicNavigation({ isHome }: { isHome: boolean }) {
+function PublicNavigation({ isHome, isAbout }: { isHome: boolean; isAbout: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const header = useRef<HTMLElement>(null);
@@ -70,6 +70,7 @@ function PublicNavigation({ isHome }: { isHome: boolean }) {
           <span className={styles.menuIcon} aria-hidden="true"><span /></span>
         </button>
         <nav id="public-navigation" className={styles.navigation} data-open={mobileOpen} aria-label="Main navigation">
+          <Link href="/about-us" className={styles.navLink} aria-current={isAbout ? "page" : undefined} onClick={closeMenu}>About us</Link>
           {publicDestinations.map(({ id, label, links }) => (
             <div className={styles.group} key={id}>
               <button type="button" className={styles.navLink} id={`public-trigger-${id}`}

@@ -47,6 +47,7 @@
   white-space: nowrap;
 }
 .navLink:is(:hover, [aria-expanded="true"]), .signIn:hover { background: #fff2e8; color: #a84300; }
+.navLink[aria-current="page"] { background: #fff2e8; color: #a84300; }
 .chevron { width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; margin-top: -4px; }
 [aria-expanded="true"] > .chevron { rotate: 225deg; margin-top: 3px; }
 .register { background: #ff6b00; color: #282522; padding-inline: 17px; box-shadow: 0 3px 8px #ff6b0024; }
@@ -97,7 +98,7 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 1030px) {
+@media (max-width: 1360px) {
   .header { position: sticky; }
   .shell { width: calc(100% - 28px); min-height: 66px; gap: 8px; }
   .toggle {

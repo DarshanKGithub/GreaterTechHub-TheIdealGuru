@@ -1,0 +1,194 @@
+.page {
+  width: min(100% - clamp(32px, 7vw, 112px), 1320px);
+  margin-inline: auto;
+  padding-block: clamp(22px, 3vw, 46px) clamp(40px, 6vw, 90px);
+  color: #282522;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1.15fr .85fr;
+  min-height: 440px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #262320;
+  color: #fff;
+}
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(28px, 5vw, 76px);
+}
+.kicker, .eyebrow, .role {
+  font-size: .78rem;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+.kicker { display: flex; align-items: center; gap: 10px; color: #ffad72; }
+.kicker span { width: 26px; height: 2px; background: #ff7921; }
+.hero h1 {
+  margin-block: 15px 16px;
+  font-size: clamp(3.2rem, 6.6vw, 6.8rem);
+  line-height: .98;
+  font-weight: 780;
+  letter-spacing: -.065em;
+}
+.hero h1 em { color: #ff7921; font-style: normal; }
+.heroLead { max-width: 25ch; font-size: clamp(1.25rem, 2.2vw, 2rem); line-height: 1.25; font-weight: 650; }
+.heroDescription { max-width: 49ch; margin-top: 12px; color: #e3dbd3; line-height: 1.65; }
+.heroButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+  margin-top: 24px;
+  padding: 8px 18px;
+  border-radius: 9px;
+  color: #282522;
+  background: #ff7921;
+  font-weight: 750;
+}
+.heroButton:hover { background: #ff9652; }
+.heroActions { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.heroSecondary { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; margin-top: 24px; color: #ffd1ad; font-weight: 700; }
+.heroSecondary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.heroVisual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 28px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 55% 50%, #b64d13 0, #713514 43%, #39291f 76%);
+}
+.heroVisual::before, .heroVisual::after {
+  position: absolute;
+  width: 78%;
+  aspect-ratio: 1;
+  border: 1px solid #ffb17a45;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+.heroVisual::after { width: 100%; }
+.founderFrame {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 245px);
+  aspect-ratio: 3 / 3.65;
+  overflow: hidden;
+  border: 3px solid #ffad7280;
+  border-radius: 120px 120px 16px 16px;
+  box-shadow: 0 12px 35px #21150e66;
+}
+.founderFrame img { object-fit: cover; object-position: center 18%; }
+.founderCaption { position: relative; z-index: 1; display: grid; gap: 2px; text-align: center; }
+.founderCaption span { color: #ffd1ad; font-size: .75rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.founderCaption strong { color: #fff; font-size: 1.05rem; }
+
+.direction { padding-block: clamp(38px, 5vw, 72px); }
+.eyebrow, .role { color: #963d00; }
+.direction h2, .team h2 {
+  margin-top: 6px;
+  font-size: clamp(2rem, 3.7vw, 3.6rem);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -.05em;
+}
+.directionCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+.directionCard {
+  padding: clamp(20px, 2.5vw, 34px);
+  border: 1px solid #edddcd;
+  border-radius: 16px;
+  background: #fff7ef;
+}
+.directionCard:nth-child(2) { background: #f6f4f1; border-color: #e4dfd9; }
+.cardNumber {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: #ffdfc6;
+  color: #803300;
+  font-size: .8rem;
+  font-weight: 750;
+}
+.directionCard h3 { margin-bottom: 6px; font-size: 1.4rem; font-weight: 730; }
+.directionCard p, .teamHeading > p, .preview, .bioContent { color: #514b45; line-height: 1.65; }
+
+.team { border-top: 1px solid #e5ded7; padding-top: clamp(32px, 4vw, 60px); scroll-margin-top: 95px; }
+.teamHeading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+.teamHeading > p { max-width: 38ch; }
+.profiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.profile {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e6dfd7;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 5px 18px #2825220a;
+  scroll-margin-top: 96px;
+}
+.portrait { position: relative; aspect-ratio: 1.22; overflow: hidden; background: #eee8e0; }
+.portrait img { object-fit: cover; object-position: center 24%; }
+.portrait[data-leader="ankit-jain-nayak"] img,
+.portrait[data-leader="nidhi-tomar"] img,
+.portrait[data-leader="shruti-jain"] img,
+.portrait[data-leader="ruby-jain"] img,
+.portrait[data-leader="alpana-jain"] img { object-position: center 12%; }
+.portrait[data-leader="roshiva-jain"] img { object-position: 65% center; }
+.profileBody { padding: clamp(18px, 2vw, 28px); }
+.role { font-size: .72rem; letter-spacing: .065em; }
+.profile h3 { margin-block: 6px 10px; font-size: clamp(1.35rem, 2vw, 1.85rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.2; }
+.preview { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: .95rem; }
+.fullIntro { color: #514b45; line-height: 1.65; font-size: .95rem; }
+.featured .profile { display: grid; grid-template-columns: minmax(180px, 300px) 1fr; }
+.featured .portrait { aspect-ratio: 1; min-height: 100%; }
+.profile:has(details[open]) .preview { display: none; }
+.biography { margin-top: 16px; }
+.biography summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding-top: 10px;
+  border-top: 1px solid #e6dfd7;
+  color: #963d00;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.biography summary::-webkit-details-marker { display: none; }
+.biography summary span { width: 9px; height: 9px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.biography[open] summary span { transform: rotate(225deg); }
+.bioContent { margin-top: 12px; font-size: .95rem; overflow-wrap: anywhere; }
+.bioContent section { margin-top: 18px; }
+.bioContent h4 { margin-bottom: 5px; color: #282522; font-size: 1.05rem; font-weight: 750; }
+.bioContent p + p, .bioContent ul { margin-top: 7px; }
+.bioContent ul { padding-inline-start: 20px; list-style: disc; }
+.bioContent li + li { margin-top: 4px; }
+.next { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 30px; }
+.next a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: #963d00; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 1000px) {
+  .profiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; }
+  .heroVisual { padding: 22px; }
+  .founderFrame { width: 175px; }
+  .teamHeading { align-items: start; flex-direction: column; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .directionCards, .profiles, .featured .profile { grid-template-columns: 1fr; }
+  .featured .portrait { aspect-ratio: 1.22; min-height: 0; }
+  .hero { border-radius: 18px; }
+}
