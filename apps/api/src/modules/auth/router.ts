@@ -15,11 +15,11 @@ import {
 import { db } from "../../db/database.js";
 import type { UserRow } from "./models.js";
 import { limit } from "./rate-limit.js";
-import { findAccount, grantRoles, inviteTeacher, recentRoleChanges, requireRoles } from "./roles.js";
+import { findAccount, grantRoles, grantSuperAdmin, inviteTeacher, recentRoleChanges, requireRoles } from "./roles.js";
 import { accessLifetime, createSession, listActiveSessions, refreshSession, removeSession, revokeActiveSession } from "./sessions.js";
 import {
   changePasswordForm, emailForm, loginForm, mfaSetupForm, profileForm, recoveryCode, registrationForm, resetForm, rolesForm,
-  teacherInviteForm, totpCode, validate, verifyForm,
+  superAdminGrantForm, teacherInviteForm, totpCode, validate, verifyForm,
 } from "./validation.js";
 
 export type AuthOptions = {
@@ -232,6 +232,15 @@ export function authRouter(options?: AuthOptions, isReady: () => boolean = () =>
     if (!/^[0-9a-f]{24}$/.test(id)) throw new HttpError(400, "INVALID_INPUT", "Invalid account ID.");
     const { roles } = validate(rolesForm, request.body);
     success(response, await grantRoles(actor, id, roles));
+  });
+
+  router.post("/admin/users/:id/super-admin", async (request, response) => {
+    const actor = await signedInUser(request);
+    requireRoles(actor, "super_admin");
+    const id = request.params.id;
+    if (!/^[0-9a-f]{24}$/.test(id)) throw new HttpError(400, "INVALID_INPUT", "Invalid account ID.");
+    const { password, code } = validate(superAdminGrantForm, request.body);
+    success(response, await grantSuperAdmin(actor, id, password, code, options.mfaKey));
   });
 
   router.get("/admin/role-audit", async (request, response) => {

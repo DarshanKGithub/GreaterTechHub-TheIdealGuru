@@ -24,6 +24,7 @@ type AuditEntry = {
 const listRoles = (values: Role[]) => values.map((role) => roleLabels[role]).join(", ");
 const auditLabels: Record<string, string> = {
   "roles.super_admin_bootstrapped": "Super Admin access granted",
+  "roles.super_admin_granted": "Super Admin access granted",
   "teacher.invited": "Teacher invited",
 };
 
@@ -109,6 +110,17 @@ export function AdminAccess() {
     });
   }
 
+  async function promote(password: string, code: string) {
+    if (!account) return;
+    await run(async () => {
+      const result = await accountMutation<Account>(`/admin/users/${account.id}/super-admin`, { password, code });
+      setAccount(result);
+      setSelected(result.roles);
+      setNotice({ message: "Super Admin access granted. The account must sign in again." });
+      reloadAudit();
+    });
+  }
+
   const added = selected.filter((role) => !account?.roles.includes(role));
   const removed = account?.roles.filter((role) => !selected.includes(role)) ?? [];
 
@@ -139,9 +151,10 @@ export function AdminAccess() {
                 <p className="break-words text-sm text-slate-600">{account.email} · Authenticator {account.mfaEnabled ? "enabled" : "required for privileged roles"}</p>
                 <p className="text-sm"><strong>Current roles</strong> {listRoles(account.roles)}</p>
                 {account.roles.includes("super_admin") ? (
-                  <p className="text-sm text-slate-600">A database operator manages super admin access.</p>
+                  <p className="text-sm text-slate-600">This account already has Super Admin access.</p>
                 ) : (
                   <div className="space-y-4">
+                    <SuperAdminGrant key={account.id} account={account} pending={pending} onGrant={promote} />
                     <fieldset className="grid gap-2 sm:grid-cols-2" disabled={pending}>
                       <legend className="mb-2 text-sm font-semibold">Edit roles</legend>
                       {roles.filter((role) => role !== "super_admin").map((role) => (
@@ -185,5 +198,58 @@ export function AdminAccess() {
         </div>
       )}
     </SuperAdminWorkspace>
+  );
+}
+
+function SuperAdminGrant({ account, pending, onGrant }: {
+  account: Account; pending: boolean; onGrant: (password: string, code: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+
+  if (!account.mfaEnabled) {
+    return <p className="text-sm text-slate-600">To grant Super Admin access, the account holder must first enable an authenticator in account settings.</p>;
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border border-brand-200 p-3">
+      {!open ? (
+        <button type="button" className={buttonClass} disabled={pending} onClick={() => setOpen(true)}>
+          Grant Super Admin access
+        </button>
+      ) : (
+        <>
+          <h3 className="font-semibold">Grant Super Admin access</h3>
+          <p className="text-sm text-slate-600">Confirm your own credentials to authorize access for {account.email}.</p>
+          <label className="block text-sm font-medium">Your password
+            <input className={fieldClass} type="password" autoComplete="current-password"
+              value={password} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          <label className="block text-sm font-medium">Your authenticator code
+            <input className={fieldClass} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+              value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
+          </label>
+          <div className="flex flex-wrap gap-3">
+            <ConfirmAction label="Continue" title="Grant Super Admin access?" confirmLabel="Confirm grant"
+              disabled={pending || !password || code.length !== 6} onConfirm={() => {
+                const submittedPassword = password;
+                const submittedCode = code;
+                setPassword("");
+                setCode("");
+                void onGrant(submittedPassword, submittedCode);
+              }}>
+              <p>Grant full Super Admin access to {account.email}?</p>
+              <p>The account must sign in again.</p>
+            </ConfirmAction>
+            <button type="button" className={linkClass} disabled={pending} onClick={() => {
+              setOpen(false);
+              setPassword("");
+              setCode("");
+            }}>Cancel</button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

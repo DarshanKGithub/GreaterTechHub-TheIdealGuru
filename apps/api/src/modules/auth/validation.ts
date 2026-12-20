@@ -40,6 +40,7 @@ export const changePasswordForm = z.strictObject({ currentPassword: password, pa
   .refine((input) => input.currentPassword !== input.password, "Choose a different password.");
 export const profileForm = z.object({ name }).strict();
 export const mfaSetupForm = z.object({ password }).strict();
+export const superAdminGrantForm = z.strictObject({ password, code: authenticatorCode });
 export const rolesForm = z.object({
   roles: z.array(z.enum(roles).exclude(["super_admin"])).min(1).max(roles.length - 1)
     .refine((values) => new Set(values).size === values.length, "Select each role once."),

@@ -1,8 +1,8 @@
 import type { Role } from "@tig/contracts";
 import { db, newId } from "../../db/database.js";
 import { HttpError } from "../../http-error.js";
-import { accountView, mfaRequired, type AuthEmail, type UserRecord } from "./accounts.js";
-import { digest, newToken } from "./credentials.js";
+import { accountView, invalidCredentials, mfaRequired, type AuthEmail, type UserRecord } from "./accounts.js";
+import { authenticatorCounter, decryptSecret, digest, matchesPassword, newToken } from "./credentials.js";
 import type { UserRow } from "./models.js";
 import { limit } from "./rate-limit.js";
 
@@ -86,7 +86,38 @@ export async function bootstrapSuperAdmin(email: string, options: { enrollAtLogi
   });
 }
 
+export async function grantSuperAdmin(actor: UserRecord, targetId: string, password: string, code: string, key: Buffer) {
+  requireRoles(actor, "super_admin");
+  await limit("super-admin-grant", actor._id, 5, 15 * 60_000);
+  if (!actor.mfaSecret || !await matchesPassword(password, actor.passwordHash ?? undefined)) {
+    throw invalidCredentials();
+  }
+  const counter = authenticatorCounter(decryptSecret(actor.mfaSecret, key, actor._id), code);
+  if (counter === null) throw new HttpError(400, "INVALID_CODE", "Enter a fresh authenticator code.");
+
+  return db().begin(async (sql) => {
+    const [authorized] = await sql`UPDATE users SET mfa_last_counter = ${counter}
+      WHERE _id = ${actor._id} AND auth_version = ${actor.authVersion} AND status = 'active'
+        AND 'super_admin' = ANY(roles) AND mfa_secret = ${actor.mfaSecret}
+        AND (mfa_last_counter IS NULL OR mfa_last_counter < ${counter}) RETURNING _id`;
+    if (!authorized) throw new HttpError(400, "INVALID_CODE", "Enter a fresh authenticator code.");
+
+    const [target] = await sql<UserRow[]>`SELECT * FROM users WHERE _id = ${targetId} AND status = 'active' FOR UPDATE`;
+    if (!target) throw missing();
+    if (!target.mfaSecret) throw new HttpError(409, "MFA_ENROLLMENT_REQUIRED", "The account must enable an authenticator first.");
+    if (target.roles.includes("super_admin")) throw new HttpError(409, "ROLE_EXISTS", "This account is already a Super Admin.");
+
+    const before = [...target.roles];
+    const after: Role[] = [...before, "super_admin"];
+    await sql`UPDATE users SET roles = ${after}::text[], auth_version = auth_version + 1, updated_at = now()
+      WHERE _id = ${targetId}`;
+    await sql`INSERT INTO role_audit (_id, actor_id, action, target_id, before, after)
+      VALUES (${newId()}, ${actor._id}, 'roles.super_admin_granted', ${targetId}, ${before}::text[], ${after}::text[])`;
+    return accountView({ ...target, roles: after });
+  });
+}
+
 export async function recentRoleChanges() {
   return db()`SELECT _id, actor_id, target_id, action, before, after, timestamp
-    FROM role_audit WHERE action IN ('roles.changed', 'roles.super_admin_bootstrapped', 'teacher.invited') ORDER BY timestamp DESC LIMIT 25`;
+    FROM role_audit WHERE action IN ('roles.changed', 'roles.super_admin_bootstrapped', 'roles.super_admin_granted', 'teacher.invited') ORDER BY timestamp DESC LIMIT 25`;
 }
