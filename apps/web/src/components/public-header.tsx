@@ -10,10 +10,10 @@ import styles from "./public-header.module.css";
 
 export function PublicHeader() {
   const pathname = usePathname();
-  return <PublicNavigation key={pathname} isHome={pathname === "/"} isAbout={pathname === "/about-us"} />;
+  return <PublicNavigation key={pathname} pathname={pathname} />;
 }
 
-function PublicNavigation({ isHome, isAbout }: { isHome: boolean; isAbout: boolean }) {
+function PublicNavigation({ pathname }: { pathname: string }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const header = useRef<HTMLElement>(null);
@@ -60,7 +60,7 @@ function PublicNavigation({ isHome, isAbout }: { isHome: boolean; isAbout: boole
       </Link>
       <div className={styles.shell}>
         <div className={styles.leading}>
-          {!isHome && <BackButton onBack={closeMenu} />}
+          {pathname !== "/" && <BackButton onBack={closeMenu} />}
           <SiteBrand />
         </div>
         <button ref={toggle} type="button" className={styles.toggle}
@@ -70,7 +70,6 @@ function PublicNavigation({ isHome, isAbout }: { isHome: boolean; isAbout: boole
           <span className={styles.menuIcon} aria-hidden="true"><span /></span>
         </button>
         <nav id="public-navigation" className={styles.navigation} data-open={mobileOpen} aria-label="Main navigation">
-          <Link href="/about-us" className={styles.navLink} aria-current={isAbout ? "page" : undefined} onClick={closeMenu}>About us</Link>
           {publicDestinations.map(({ id, label, links }) => (
             <div className={styles.group} key={id}>
               <button type="button" className={styles.navLink} id={`public-trigger-${id}`}
@@ -105,6 +104,8 @@ function PublicNavigation({ isHome, isAbout }: { isHome: boolean; isAbout: boole
           </div>
           <Link href="/student-registration" className={styles.navLink} onClick={closeMenu}>Student Registration</Link>
           <Link href="/#membership" className={styles.navLink} onClick={closeMenu}>Membership</Link>
+          <Link href="/about-us" className={styles.navLink} aria-current={pathname === "/about-us" ? "page" : undefined} onClick={closeMenu}>About us</Link>
+          <Link href="/inspiration" className={styles.navLink} aria-current={pathname === "/inspiration" ? "page" : undefined} onClick={closeMenu}>Inspiration</Link>
         </nav>
         <div className={styles.actions}>
           <Link href="/login" className={styles.signIn} onClick={closeMenu}>Sign in</Link>

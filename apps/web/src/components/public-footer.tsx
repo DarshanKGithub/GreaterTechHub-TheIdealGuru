@@ -41,8 +41,15 @@ export function PublicFooter() {
         <div className={styles.footerBrand}>
           <SiteBrand />
           <p className={styles.credit}>Education, career guidance, and student support for every next step.</p>
+          <address className={styles.companyAddress}>
+            <strong>Gobme Media and Events Pvt Ltd</strong>
+            <span>410 Ganesh Nagar Part II, East Delhi 110092</span>
+          </address>
           <Link href="/about-us" className={styles.footerLink}>
             About us <span className={styles.diagonalArrow} aria-hidden="true" />
+          </Link>
+          <Link href="/inspiration" className={styles.footerLink}>
+            Inspiration <span className={styles.diagonalArrow} aria-hidden="true" />
           </Link>
           <Link href="/certificates/verify" className={styles.footerLink}>
             Verify a certificate <span className={styles.diagonalArrow} aria-hidden="true" />
