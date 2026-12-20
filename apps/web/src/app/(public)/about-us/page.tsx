@@ -89,7 +89,7 @@ export default function AboutUsPage() {
           </div>
         </div>
         <div className={styles.featured}>
-          <ProfileCard person={introduction} imageSrc="/images/ideals/riya-jain.jpeg" />
+          <ProfileCard person={introduction} imageSrc="/images/ideals/riya-jain-office.jpeg" />
         </div>
       </section>
       <div className={styles.next}>
