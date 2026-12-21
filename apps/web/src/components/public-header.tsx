@@ -106,6 +106,7 @@ function PublicNavigation({ pathname }: { pathname: string }) {
           <Link href="/#membership" className={styles.navLink} onClick={closeMenu}>Membership</Link>
           <Link href="/about-us" className={styles.navLink} aria-current={pathname === "/about-us" ? "page" : undefined} onClick={closeMenu}>About us</Link>
           <Link href="/inspiration" className={styles.navLink} aria-current={pathname === "/inspiration" ? "page" : undefined} onClick={closeMenu}>Inspiration</Link>
+          <Link href="/contact-us" className={styles.navLink} aria-current={pathname === "/contact-us" ? "page" : undefined} onClick={closeMenu}>Contact us</Link>
         </nav>
         <div className={styles.actions}>
           <Link href="/login" className={styles.signIn} onClick={closeMenu}>Sign in</Link>

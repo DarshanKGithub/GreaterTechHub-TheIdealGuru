@@ -22,7 +22,7 @@ export default function InspirationPage() {
     <main id="main-content" tabIndex={-1} className={styles.page}>
       <section className={styles.hero} aria-labelledby="inspiration-title">
         <div className={styles.heroCopy}>
-          <p className={styles.kicker}>Our Inspiration</p>
+          <p className={styles.kicker}><span /> Our Inspiration</p>
           <h1 id="inspiration-title">Acharya Shri Gyan Sagar Ji Maharaj</h1>
           <p className={styles.hindiTitle} lang="hi">सराकोद्धारक श्री १०८ ज्ञान सागर जी महाराज</p>
           <a href="#life-story" className={styles.button}>Explore his life <span aria-hidden="true">↓</span></a>

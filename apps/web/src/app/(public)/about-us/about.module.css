@@ -8,7 +8,7 @@
 .hero {
   display: grid;
   grid-template-columns: 1.15fr .85fr;
-  min-height: 440px;
+  min-height: 480px;
   overflow: hidden;
   border-radius: 26px;
   background: #262320;
@@ -30,9 +30,10 @@
 .kicker { display: flex; align-items: center; gap: 10px; color: #ffad72; }
 .kicker span { width: 26px; height: 2px; background: #ff7921; }
 .hero h1 {
+  max-width: 10ch;
   margin-block: 15px 16px;
-  font-size: clamp(3.2rem, 6.6vw, 6.8rem);
-  line-height: .98;
+  font-size: clamp(3.2rem, 6.2vw, 6.4rem);
+  line-height: .94;
   font-weight: 780;
   letter-spacing: -.065em;
 }
@@ -102,12 +103,15 @@
 }
 .directionCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
 .directionCard {
+  position: relative;
+  min-height: 230px;
   padding: clamp(20px, 2.5vw, 34px);
   border: 1px solid #edddcd;
   border-radius: 16px;
   background: #fff7ef;
 }
 .directionCard:nth-child(2) { background: #f6f4f1; border-color: #e4dfd9; }
+.directionCard::after { position: absolute; right: 28px; bottom: 18px; color: #b64a001f; font-size: clamp(4rem, 8vw, 7rem); font-weight: 800; line-height: 1; content: "✓"; }
 .cardNumber {
   display: inline-grid;
   place-items: center;

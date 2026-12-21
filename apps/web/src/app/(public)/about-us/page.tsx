@@ -16,9 +16,9 @@ export default function AboutUsPage() {
       <section className={styles.hero} aria-labelledby="about-title">
         <div className={styles.heroCopy}>
           <p className={styles.kicker}><span /> About us</p>
-          <h1 id="about-title">The Ideal <em>Guru</em></h1>
-          <p className={styles.heroLead}>Education, skills and career guidance for the road ahead.</p>
-          <p className={styles.heroDescription}>We bring learning, technology and professional guidance together to help students and professionals shape their futures.</p>
+          <h1 id="about-title">Building paths to <em>possibility.</em></h1>
+          <p className={styles.heroLead}>Education, skills and career guidance for every next step.</p>
+          <p className={styles.heroDescription}>The Ideal Guru brings learning, technology and professional guidance together to help students and professionals shape their futures.</p>
           <div className={styles.heroActions}>
             <a className={styles.heroButton} href="#leadership">Meet the leadership <span aria-hidden="true">↓</span></a>
             <a className={styles.heroSecondary} href="#our-ideals">Our ideals <span aria-hidden="true">↓</span></a>
